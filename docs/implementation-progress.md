@@ -675,6 +675,19 @@ acessível por `https://heroguard.my/privacidade.html` (200) — mas o link do
 modal (`/privacidade`) continua quebrado, por isso o rebuild é pendência
 imediata.
 
+### Nota de suporte (2026-10-28): “animações não funcionam no Windows”
+
+Relato do usuário: os motion graphics funcionavam no Chrome do macOS e não no
+Chrome do Windows. Diagnóstico: **não é bug do site** — o Windows estava com
+*Efeitos de animação* desligado (Acessibilidade → Efeitos visuais), o que faz
+o Chrome reportar `prefers-reduced-motion: reduce`, modo em que a página é
+estática **por projeto** (conteúdo visível, sem digitação/loop/autoplay).
+Confirmado pelo usuário e resolvido religando a configuração do sistema.
+Checklist para próximos relatos: no DevTools,
+`matchMedia('(prefers-reduced-motion: reduce)').matches` → `true` explica
+tudo; se `false`, investigar Chrome desatualizado, aceleração de hardware
+desligada, economia de bateria ou extensões.
+
 ## Pendências
 
 - **Build/redeploy v0.1.8 (imediata):** incluir a correção do `try_files` no
