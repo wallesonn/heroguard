@@ -688,16 +688,118 @@ Checklist para próximos relatos: no DevTools,
 tudo; se `false`, investigar Chrome desatualizado, aceleração de hardware
 desligada, economia de bateria ou extensões.
 
+## Plataforma (aplicação de produto) — 2026-11-02/03
+
+Decisão de arquitetura tomada com o usuário: a landing **continua estática** e
+a plataforma nasce como **aplicação separada**, em `platform/`, com runtime
+Node (`next start`) e imagem própria. Isso evita acoplar o deploy da página de
+conversão ao da aplicação.
+
+| | Landing | Plataforma |
+|---|---|---|
+| Pasta | raiz (`app/`, `components/`) | `platform/` |
+| Build | `output: 'export'` (estático) | `next start` |
+| Imagem | `wallesonnn/heroguard-app` (nginx) | `wallesonnn/heroguard-platform` |
+| Domínio | `heroguard.my` / `www` | `app.heroguard.my` |
+| Banco | database `heroguard` (`waitlist`) | database `heroguard_app` |
+
+**Stack (v0.1.10):** cinco serviços — `app`, `api`, `platform`, `db-init`
+(one-shot) e `db`. O `build.sh` publica **três** imagens.
+
+### Decisões técnicas e o porquê
+
+- **Supabase** para autenticação; **Prisma** para migrações; **database
+  dedicado** (`heroguard_app`) para isolamento de dados.
+- **Prisma 6.19.3** (não o 7): o Prisma 7 exige Node 20.19+/22.12+/24 e o
+  ambiente local roda Node 23.5 (linha ímpar, fora da matriz). A imagem usa
+  `node:22-alpine`, que atende as duas linhas. Upgrade para o 7 fica para
+  quando o ambiente local for Node 22 LTS/24 (muda generator e driver).
+- **Sem `output: standalone`** na imagem da plataforma: ela precisa do Prisma
+  CLI em runtime para rodar `prisma migrate deploy` no `CMD`. Se as migrações
+  forem para um job separado, dá para voltar ao standalone e reduzir a imagem.
+- **`db-init` (one-shot)** cria o database `heroguard_app` de forma
+  idempotente; a plataforma tem `depends_on: service_completed_successfully`
+  dele. Assim “apagar volumes e subir do zero” é determinístico.
+- **Configuração do Supabase em runtime:** `SUPABASE_URL`/`SUPABASE_ANON_KEY`
+  são lidas pelo servidor (com fallback para `NEXT_PUBLIC_*`), e o
+  `layout.tsx` entrega as chaves ao `SupabaseBrowserProvider` por props. O
+  `proxy.ts` (convenção do Next 16, que roda no **runtime Node**) também lê em
+  runtime. Consequência: trocar de projeto/chave **não exige rebuild**, e a
+  mesma imagem serve produção e teste apontando para projetos diferentes.
+- **`/api/health`** valida banco (Prisma) e presença das variáveis do Supabase;
+  é o healthcheck do container.
+
+### Incidente P3005 e a correção definitiva
+
+Primeira tentativa: isolamento por **schema** `app` dentro do banco da landing.
+O `prisma migrate deploy` falhou com **P3005** ("database schema is not empty"),
+porque o Prisma avalia o banco inteiro e o `public.waitlist` já existia. Além
+disso, havia uma **corrida**: `api` e `platform` subiam em paralelo e, num
+volume recém-criado, o resultado dependia de quem criasse objeto primeiro.
+
+A solução adotada foi o **database dedicado** (`heroguard_app`), criado pelo
+`db-init`: banco vazio → migração aplica sempre; `migrate reset` da plataforma
+nunca alcança os leads; e a ordem de subida passou a ser explícita.
+
+### Deploys
+
+- **v0.1.7** — aviso de privacidade `2026-10-28-v2` no ar (produção e teste).
+- **v0.1.8** — correção do `try_files` do nginx (o `/privacidade` respondia
+  403) + primeira imagem da plataforma.
+- **v0.1.9** — `proxy.ts` (substitui o `middleware` depreciado), `db-init` e
+  banco dedicado.
+- **v0.1.10** — Supabase em runtime (sem build args), imagem final da
+  plataforma.
+
+### Incidente de certificado (ACME)
+
+O Traefik passou a servir o certificado padrão (`TRAEFIK DEFAULT CERT`) para
+`app.heroguard.my`, com o log:
+
+```
+Unable to obtain ACME certificate for domains "app.heroguard.my":
+acme: error: 500 :: new-order :: urn:ietf:params:acme:error:serverInternal
+:: Unable to validate JWS
+```
+
+O roteamento estava correto (`heroguard-platform@docker` respondia 200) — era
+só a emissão. A falha é do lado do Let's Encrypt (validação da assinatura da
+conta) e passou numa nova tentativa, sem mudança de configuração. Verificado
+depois: os três domínios respondem 200 com certificado `Let's Encrypt`.
+
+### Estado verificado em 2026-11-03
+
+```
+https://heroguard.my/          200  Let's Encrypt
+https://www.heroguard.my/      200  Let's Encrypt
+https://app.heroguard.my/      200  Let's Encrypt
+/api/health (landing)          {"ok":true,"database":"up"}
+/api/health (plataforma)       {"ok":true, database:true, supabase:true}
+/privacidade                   200 (o 403 foi corrigido)
+```
+
+### Pendências da plataforma
+
+- **Advisory conhecido:** `npm audit` aponta 3 vulnerabilidades altas em
+  `deepmerge-ts < 8`, puxada por `@prisma/config` ← `prisma` CLI (faixa
+  afetada: 6.13.0-dev.1 até 7.10.0; estamos em 6.19.3). O CLI só roda
+  `migrate deploy` com o nosso schema, sem entrada de usuário → risco prático
+  nulo. Opções: aceitar e documentar (atual), mover o CLI para devDependencies
+  e migrar num job separado, ou subir para Prisma 7.10.1 (exige Node 22.12+/24).
+- Primeiro modelo de domínio no Prisma + primeira migração real.
+- Login/cadastro no Supabase (a infraestrutura de sessão está pronta; falta a
+  UI e as rotas protegidas).
+
 ## Pendências
 
-- **Build/redeploy v0.1.8 (imediata):** incluir a correção do `try_files` no
-  `nginx.conf` e revalidar `https://heroguard.my/privacidade` (200, sem
-  redirect). Também validar na stack de teste.
 - Fluxo n8n de contato: consultar `waitlist` (`status = 'novo'`), enviar
   próximos passos pelo WhatsApp e marcar `status = 'contatado'`. Ainda a
   construir. Host do banco para o n8n: `heroguard-db` (rede `web`).
 - Verificar pós-v0.1.7 (quando conveniente): `\d waitlist` em produção e
   teste confirmando que `ip`, `user_agent`, `consent_at` e `source` saíram.
+- Fallback do nginx: rotas inexistentes (ex.: `/wp-admin/...`) hoje devolvem
+  `index.html` com 200; avaliar `404.html` para reduzir ruído e banda.
+- Favicon próprio na landing (hoje `/favicon.ico` cai no `index.html`).
 - Melhorias sugeridas na API (não críticas): retentativa com backoff em vez
   de exit após 30 tentativas, com mensagem específica para `28P01`; rota de
   leitura autenticada (`GET /api/waitlist` + token) para o n8n consumir por

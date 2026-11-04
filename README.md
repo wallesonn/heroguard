@@ -17,7 +17,17 @@ proteção digital para pais e responsáveis ("Menos ruído. Mais contexto.").
 > [`wallesonn/heroguard-docker`](https://github.com/wallesonn/heroguard-docker)
 > (deploy).
 
-A versão atual é uma página de apresentação e conversão com **cadastro real**:
+O repositório tem **duas aplicações**:
+
+| | Landing (`./`) | Plataforma (`platform/`) |
+|---|---|---|
+| Papel | apresentação e conversão | aplicação de produto |
+| Build | `output: 'export'` (HTML estático) | `next start` (servidor Node) |
+| Imagem | `wallesonnn/heroguard-app` (nginx) | `wallesonnn/heroguard-platform` |
+| Domínio | `heroguard.my` / `www` | `app.heroguard.my` |
+| Banco | database `heroguard` (`waitlist`) | database `heroguard_app` (Prisma) |
+
+A landing é uma página de apresentação e conversão com **cadastro real**:
 o modal da lista de espera envia nome, e-mail e telefone para a API
 (`POST /api/waitlist`), que grava na tabela `waitlist` do Postgres da própria
 stack (validação, consentimento com versão do aviso e limite por IP). O
@@ -35,13 +45,18 @@ permanecem conceituais e todas as demonstrações usam dados fictícios.
   servindo o estático; publicada como `wallesonnn/heroguard-app`.
 - **API de cadastro:** `api/server.js` — `node:http` + `pg`, sem framework;
   publicada como `wallesonnn/heroguard-api`. O nginx faz proxy de `/api/`.
+- **Plataforma:** `platform/` — Next.js dinâmico (`next start`) com
+  **Prisma 6.19.3** (migrações) e **Supabase** (autenticação, lido em
+  runtime); imagem `wallesonnn/heroguard-platform`, servida em
+  `app.heroguard.my`. Detalhes em [`platform/README.md`](platform/README.md).
 - **Deploy:** VPS com Traefik externo (rede `web`, entrypoint `websecure`,
   certresolver `lets-encrypt`) via stack no **Portainer** — config no repo
   aninhado [`heroguard-docker/`](heroguard-docker/) (remote próprio:
   `github.com/wallesonn/heroguard-docker`). Stack: `app` + `api` + `db`.
-- **Postgres 17** na stack (rede interna `db:5432`, volume `pgdata`):
-  guarda a tabela `waitlist`; também na rede `web` (alias `heroguard-db`)
-  para o n8n consultar.
+- **Postgres 17** na stack (rede interna `db:5432`, volume `pgdata`), com dois
+  databases: `heroguard` (tabela `waitlist`, da landing) e `heroguard_app`
+  (dados de produto, criado pelo serviço one-shot `db-init`). Também na rede
+  `web` (alias `heroguard-db`) para o n8n consultar.
 
 ## Comandos
 
@@ -49,8 +64,9 @@ permanecem conceituais e todas as demonstrações usam dados fictícios.
 npm run dev                 # desenvolvimento em http://localhost:3000
                             # (sem /api — use NEXT_PUBLIC_WAITLIST_ENDPOINT p/ testar o modal)
 npm run build               # export estático em out/
-./build.sh vX.Y.Z           # build + push das imagens app e api (linux/amd64)
+./build.sh vX.Y.Z           # build + push das imagens app, api e platform
 node api/server.js          # API local (requer DATABASE_URL; cria o schema)
+cd platform && npm run dev  # plataforma em http://localhost:3001
 node scripts/generate-mundo-em-movimento.mjs   # regenera o infográfico animado
 ```
 
@@ -64,8 +80,10 @@ travadas + **Update the stack**.
 - [`docs/platform-concept.md`](docs/platform-concept.md) — conceito do produto
 - [`docs/implementation-progress.md`](docs/implementation-progress.md) —
   registro de implementação, verificações e do deploy de 2026-10-19
+- [`platform/README.md`](platform/README.md) — plataforma: Prisma, Supabase,
+  banco dedicado e comandos
 - [`heroguard-docker/README.md`](heroguard-docker/README.md) — stack Docker,
-  deploy no Portainer e lições do primeiro deploy
+  deploy no Portainer e lições de deploy
 - [`AGENTS.md`](AGENTS.md) — regras de trabalho (commits são manuais, feitos
   pelo usuário)
 

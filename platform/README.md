@@ -14,12 +14,14 @@ autenticação pelo **Supabase**.
 ## Desenvolvimento
 
 ```bash
-cp .env.example .env.local     # DATABASE_URL + variáveis do Supabase
+cp .env.example .env.local     # DATABASE_URL + SUPABASE_URL/SUPABASE_ANON_KEY
 npm install
 npm run dev                    # http://localhost:3001
 ```
 
 O `npm run dev` sobe na porta **3001** para não conflitar com a landing (3000).
+O `DATABASE_URL` de desenvolvimento precisa apontar para um Postgres acessível
+da sua máquina (o `db` da stack não publica porta no host).
 
 ## Banco de dados (Prisma)
 
@@ -66,7 +68,19 @@ avaliar a atualização para o Prisma 7 (muda o generator e usa driver adapter).
 ## Healthcheck
 
 `GET /api/health` → `200` quando banco e Supabase estão ok; `503` caso
-contrário, com detalhe por verificação. É o healthcheck do container.
+contrário, com detalhe por verificação. É o healthcheck do container:
+
+```json
+{"ok":true,"service":"heroguard-platform",
+ "checks":[{"name":"database","ok":true},{"name":"supabase","ok":true,"detail":"https://…supabase.co"}]}
+```
+
+## Estado atual
+
+Esqueleto verificável em produção (`https://app.heroguard.my`): página de
+status, healthcheck e toda a infraestrutura de banco/autenticação prontos.
+Ainda **não** há login, rotas protegidas nem modelos de domínio — esses são os
+próximos passos.
 
 ## Docker
 

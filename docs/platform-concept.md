@@ -166,7 +166,9 @@ A primeira versão não terá:
 - Monitoramento real;
 - Processamento real de dados;
 - Dashboard funcional;
-- Cadastro funcional;
+- ~~Cadastro funcional~~ **Implementado em 2026-10-28** (lista de espera da
+  landing, gravando no Postgres) e, em 2026-11-02, a base da plataforma em
+  `app.heroguard.my` (Next + Prisma + Supabase, ainda sem telas de produto);
 - Área administrativa.
 
 Qualquer conversa, contato, alerta, classificação ou dashboard exibido na landing page deverá utilizar dados fictícios e ser tratado como demonstração conceitual.
