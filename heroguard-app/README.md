@@ -1,13 +1,13 @@
-# HeroGuard — Plataforma
+# HeroGuard — App
 
 Aplicação de produto do HeroGuard, separada da landing page. Runtime **Node**
 (`next start`), banco **dedicado** (`heroguard_app`) no Postgres da stack e
 autenticação pelo **Supabase**.
 
-| | Landing (`../`) | Plataforma (`./`) |
+| | Landing (`../`) | App (`./`) |
 |---|---|---|
 | Build | `output: 'export'` (HTML estático) | `next start` (servidor Node) |
-| Imagem | `wallesonnn/heroguard-app` (nginx) | `wallesonnn/heroguard-platform` |
+| Imagem | `wallesonnn/heroguard-landing` (nginx) | `wallesonnn/heroguard-app` |
 | Domínio | `heroguard.my` / `www` | `app.heroguard.my` |
 | Banco | database `heroguard` (`waitlist`) | database `heroguard_app` |
 
@@ -33,10 +33,10 @@ npm run db:studio       # abre o Prisma Studio
 ```
 
 - O database **`heroguard_app`** é criado pelo serviço one-shot `db-init` da
-  stack (idempotente), antes do container da plataforma subir. Por nascer
+  stack (idempotente), antes do container do app subir. Por nascer
   vazio, o `prisma migrate deploy` roda sem o erro P3005 (que acontecia ao
   compartilhar o banco da landing).
-- As tabelas da plataforma vivem no schema padrão (`public`) **deste database
+- As tabelas do app vivem no schema padrão (`public`) **deste database
   dedicado** — não há `multiSchema` nem `@@schema`.
 - No container, o `CMD` roda `prisma migrate deploy` antes de iniciar o
   servidor — migrações são aplicadas no deploy, sem passo manual.
@@ -71,7 +71,7 @@ avaliar a atualização para o Prisma 7 (muda o generator e usa driver adapter).
 contrário, com detalhe por verificação. É o healthcheck do container:
 
 ```json
-{"ok":true,"service":"heroguard-platform",
+{"ok":true,"service":"heroguard-app",
  "checks":[{"name":"database","ok":true},{"name":"supabase","ok":true,"detail":"https://…supabase.co"}]}
 ```
 
@@ -86,7 +86,7 @@ próximos passos.
 
 ```bash
 # na raiz do repo do app
-./build.sh vX.Y.Z    # publica app, api e platform
+./build.sh vX.Y.Z    # publica landing, api e app
 ```
 
 O Dockerfile não usa `output: "standalone"` porque a imagem precisa do Prisma

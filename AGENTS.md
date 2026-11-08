@@ -8,16 +8,16 @@ Instruções para agentes que trabalham neste repositório.
   de nome foi aplicada em 2026-10-23 em todo o código e na infraestrutura
   versionada.
 - Identificadores atuais: domínios `heroguard.my`, `www.heroguard.my` e
-  **`app.heroguard.my`** (plataforma); imagens `wallesonnn/heroguard-app`
+  **`app.heroguard.my`** (app); imagens `wallesonnn/heroguard-landing`
   (site), `wallesonnn/heroguard-api` (API de cadastro) e
-  `wallesonnn/heroguard-platform` (plataforma); containers
-  `heroguard-app`/`heroguard-api`/`heroguard-platform`/`heroguard-db-init`/
+  `wallesonnn/heroguard-app` (app); containers
+  `heroguard-landing`/`heroguard-api`/`heroguard-app`/`heroguard-db-init`/
   `heroguard-db`; routers do Traefik `heroguard` (landing) e
-  `heroguard-platform`; usuário `heroguard`; pastas
-  `heroguard-app`/`heroguard-docker`/`platform`/`api`.
+  `heroguard-app`; usuário `heroguard`; pastas
+  `heroguard` (repo), `heroguard-docker` (deploy), `heroguard-app` e `api`.
 - Dois databases no mesmo Postgres: **`heroguard`** (tabela `waitlist`, da
-  landing, via `api`) e **`heroguard_app`** (dados de produto, via Prisma na
-  plataforma, criado pelo serviço one-shot `db-init`).
+  landing, via `api`) e **`heroguard_app`** (dados de produto, via Prisma no
+  app, criado pelo serviço one-shot `db-init`).
 - Domínio alterado de `heroguard.life` para `heroguard.my` em 2026-10-23
   (decisão do usuário). `heroguard.life` fica só como referência histórica na
   documentação; não voltar a usá-lo sem pedido explícito.
@@ -35,14 +35,27 @@ Instruções para agentes que trabalham neste repositório.
 - Renomear novamente exige novo deploy, DNS e certificado — só com pedido
   explícito.
 
+- **Nomenclatura (2026-11-05):** `heroguard-landing` = site estático;
+  `heroguard-app` = aplicação de produto (antes `heroguard-platform`);
+  `heroguard-api` = cadastro. O nome `heroguard-app` **não** é mais usado pela
+  landing — o `build.sh` publica exatamente três imagens e a tag legada da
+  landing foi removida.
+
 ## Controle de versão (regra do usuário)
 
-- **Não fazer commits nem push** — nem no repo do app (`heroguard-app`) nem no
+- **Não fazer commits nem push** — nem no repo do app (`heroguard`) nem no
   repo aninhado `heroguard-docker/` (que tem remote próprio no GitHub).
   O usuário faz os commits manualmente. Exceção: somente quando ele pedir
   explicitamente.
 - Preparar alterações (edições, `git rm --cached`, stage) é permitido;
   `git commit` e `git push` não.
+
+## Verificação (regra do usuário)
+
+- **Não verificar o funcionamento da página em produção** — nada de `curl`
+  nos domínios, checagem de assets no ar ou de `/api/health` depois do deploy.
+  O usuário faz essa conferência manualmente. Verificações **locais** (build,
+  `tsc`, testes, render em headless) continuam valendo.
 
 ## Repo aninhado heroguard-docker/
 
@@ -68,17 +81,17 @@ Instruções para agentes que trabalham neste repositório.
 - Deploy manual via **Portainer**, método *Repository* apontando para
   `wallesonn/heroguard-docker`.
 - Fluxo de atualização: `./build.sh vX.Y.Z` (build + push das **três**
-  imagens: `heroguard-app`, `heroguard-api` e `heroguard-platform`) →
-  **Pull and redeploy** ou `DOCKER_IMAGE`/`API_IMAGE`/`PLATFORM_IMAGE` +
+  imagens: `heroguard-landing`, `heroguard-api` e `heroguard-app`) →
+  **Pull and redeploy** ou `LANDING_IMAGE`/`API_IMAGE`/`APP_IMAGE` +
   **Update the stack** no Portainer.
-- Stack desde 2026-11-02: cinco serviços — `app` (nginx estático),
-  `api` (Node + pg, grava a `waitlist`), `platform` (Next dinâmico + Prisma,
-  em `app.heroguard.my`), `db-init` (one-shot que cria o database
-  `heroguard_app`) e `db` (Postgres). O nginx faz proxy de `/api/` para
-  `api:3000` (com `resolver` interno, para não morrer se a API ainda não
-  existir). A `platform` depende de `db` healthy **e** de `db-init`
+- Stack desde 2026-11-02 (nomes revistos em 2026-11-05): cinco serviços —
+  `landing` (nginx estático), `api` (Node + pg, grava a `waitlist`), `app`
+  (Next dinâmico + Prisma, em `app.heroguard.my`), `db-init` (one-shot que
+  cria o database `heroguard_app`) e `db` (Postgres). O nginx faz proxy de
+  `/api/` para `api:3000` (com `resolver` interno, para não morrer se a API
+  ainda não existir). O `app` depende de `db` healthy **e** de `db-init`
   concluído (`service_completed_successfully`).
-- **Plataforma (`platform/`):** Next dinâmico (`next start`), sem
+- **App (`heroguard-app/`):** Next dinâmico (`next start`), sem
   `output: 'export'`. Autenticação no **Supabase**, migrações no **Prisma
   6.19.3** (o 7 exige Node 22.12+/24; o local é 23.5). As chaves do Supabase
   são lidas em **runtime** (`SUPABASE_URL`/`SUPABASE_ANON_KEY`, com fallback
@@ -106,16 +119,21 @@ Instruções para agentes que trabalham neste repositório.
   (o proxy vive no nginx da imagem) — para testar o formulário localmente,
   defina `NEXT_PUBLIC_WAITLIST_ENDPOINT` no `.env.local` apontando para uma
   API em execução (ex.: `DATABASE_URL=... node api/server.js`).
-- Dev da plataforma: `cd platform && npm run dev` (porta **3001**).
+- Dev do app: `cd heroguard-app && npm run dev` (porta **3001**).
   Requer `DATABASE_URL` (banco `heroguard_app`) e `SUPABASE_URL`/
-  `SUPABASE_ANON_KEY` no `platform/.env.local`.
+  `SUPABASE_ANON_KEY` no `heroguard-app/.env.local`.
 - Build: `npm run build` (Next.js 16.4.3, export estático em `out/`).
 - Imagens Docker: `./build.sh vX.Y.Z` (build + push no Docker Hub,
-  plataforma `linux/amd64`, publica `heroguard-app`, `heroguard-api` e
-  `heroguard-platform`; vídeo de `public/videos/` entra na imagem do site).
+  plataforma `linux/amd64`, publica `heroguard-landing`, `heroguard-api` e
+  `heroguard-app`; vídeo de `public/videos/` entra na imagem do site).
   O script faz `source` do `.env` da raiz, se existir.
-- Prisma (plataforma): `npm run db:generate` · `db:migrate` (dev) ·
-  `db:deploy` (produção/CI) · `db:studio`, sempre dentro de `platform/`.
+- Vídeo de abertura: `public/videos/hero-1080p.mp4` (8,2 MB) no desktop,
+  `hero-720p.mp4` (3,4 MB) no mobile (≤650px) e `hero-poster.jpg`. A pasta é
+  ignorada pelo Git, mas entra na imagem — o build precisa rodar na máquina
+  que tem os arquivos. Componente: `components/OpeningVideo.tsx`; comportamento
+  em `docs/landing-page.md` §8.2.
+- Prisma (app): `npm run db:generate` · `db:migrate` (dev) ·
+  `db:deploy` (produção/CI) · `db:studio`, sempre dentro de `heroguard-app/`.
 - API local: `DATABASE_URL='postgresql://...' node api/server.js` —
   cria/garante o schema da `waitlist` na inicialização.
 - Infográfico animado: `node scripts/generate-mundo-em-movimento.mjs` após

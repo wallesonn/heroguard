@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// Plataforma HeroGuard — runtime Node (`next start`), ao contrário da landing,
+// App HeroGuard — runtime Node (`next start`), ao contrário da landing,
 // que é export estático.
 //
 // Não usamos `output: "standalone"` de propósito: a imagem precisa do Prisma

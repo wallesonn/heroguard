@@ -571,7 +571,7 @@ h2 em {
   color: var(--accent);
 }
 
-/* ---------- Simulação da abertura (mesmas classes de globals.css/intro.css) ---------- */
+/* ---------- Controles da abertura em vídeo (classes de globals.css/intro.css) ---------- */
 .sim-timer {
   color: #7a6d59;
 }
@@ -741,11 +741,12 @@ h2 {
   min-height: auto;
 }
 
-.hero .hero-screen {
+.hero > .hero-screen {
   width: min(880px, 100%);
-  height: clamp(220px, 26vw, 320px);
-  max-height: 340px;
-  min-height: 220px;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  min-height: 0;
+  max-height: none;
   margin-bottom: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -1120,8 +1121,11 @@ h2 {
     padding-bottom: 56px;
   }
 
-  .hero .hero-screen {
-    height: clamp(220px, 52vw, 300px);
+  .hero > .hero-screen {
+    /* Mobile em 4:3: caixa mais alta que o 16:9 sem cortar o assunto.
+       (4:5 e 9:16 cortavam o pai no primeiro plano do vídeo.) */
+    aspect-ratio: 4 / 3;
+    width: 100%;
   }
 
   .hero-copy .eyebrow {

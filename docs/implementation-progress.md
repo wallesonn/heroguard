@@ -346,7 +346,7 @@ Alterado:
   `heroguard-landing`.
 - `index.html` (versão estática legada v0.1) — textos e wordmark.
 - Documentação: `README.md`, `AGENTS.md`, `docs/landing-page.md`,
-  `docs/platform-concept.md`, este arquivo e `heroguard-docker/README.md`.
+  `docs/product-concept.md`, este arquivo e `heroguard-docker/README.md`.
 
 Renomeação de infraestrutura — concluída no código em 2026-10-23:
 
@@ -789,6 +789,155 @@ https://app.heroguard.my/      200  Let's Encrypt
 - Primeiro modelo de domínio no Prisma + primeira migração real.
 - Login/cadastro no Supabase (a infraestrutura de sessão está pronta; falta a
   UI e as rotas protegidas).
+
+## Renomeação de imagem e container — 2026-11-03
+
+O nome `heroguard-app` passou a designar duas coisas diferentes (o repositório e
+a imagem do site), o que confundia a leitura do dia a dia. A pedido do usuário,
+a nomenclatura foi alinhada:
+
+| Antes | Depois |
+|---|---|
+| imagem `wallesonnn/heroguard-app` | `wallesonnn/heroguard-landing` |
+| container `heroguard-app` | `heroguard-landing` |
+| label `service=heroguard-app` | `service=heroguard-landing` |
+| variável de stack `DOCKER_IMAGE` | `LANDING_IMAGE` |
+| pasta local `heroguard-app/` | `heroguard/` (igual ao repo no GitHub) |
+| `heroguard-platform`, `heroguard-api`, `platform/`, `api/` | **sem mudança** |
+
+**Transição sem corte:** o `build.sh` publica a imagem do site com **os dois
+nomes** (`heroguard-landing:vX` e a tag legada `heroguard-app:vX`), para que o
+Portainer possa ser trocado sem janela de falha. A tag legada sai quando o stack
+apontar para `heroguard-landing`.
+
+**Impacto:** nenhum no código das aplicações nem nos dados. O container do site
+é recriado no `Update the stack` (segundos de indisponibilidade) e o Traefik
+relê as labels sozinho; `container_name` e `image` mudam, o resto do compose
+fica igual.
+
+> Referências a `heroguard-app` **anteriores a esta data**, ao longo deste
+> documento, descrevem o estado da época: significam a landing.
+
+## Renomeação da aplicação: platform → app — 2026-11-05
+
+Decisão do usuário: a aplicação de produto passa a se chamar **app**, e o nome
+`platform` sai de vez. Ao mesmo tempo, **só uma imagem** se chama
+`heroguard-app` — a tag legada da landing foi removida do `build.sh`.
+
+| Antes | Depois |
+|---|---|
+| imagem `wallesonnn/heroguard-platform` | `wallesonnn/heroguard-app` |
+| container `heroguard-platform` | `heroguard-app` |
+| label `service=heroguard-platform` | `service=heroguard-app` |
+| router/service do Traefik `heroguard-platform` | `heroguard-app` |
+| serviço do compose `platform` | `app` |
+| serviço do compose `app` (site) | `landing` |
+| variável `PLATFORM_IMAGE` | `APP_IMAGE` |
+| variável `PLATFORM_DB` | `APP_DB` (valor segue `heroguard_app`) |
+| pasta `platform/` | `heroguard-app/` |
+| `package.json` `name` / healthcheck | `heroguard-app` |
+| tag legada `wallesonnn/heroguard-app` (site) | **removida** |
+
+**Imagens publicadas agora (três, sem aliases):** `heroguard-landing`,
+`heroguard-api` e `heroguard-app`. O banco dedicado continua `heroguard_app` —
+nenhuma migração ou dado muda.
+
+**Impacto no código:** nenhum em regra de negócio; só nomes de build, compose e
+documentação. `tsconfig.json` da raiz passou a excluir `heroguard-app/`.
+
+**Ordem do deploy (importante):** a imagem `heroguard-app` **mudou de
+significado**. Antes de um `docker compose pull`, o stack no Portainer precisa
+estar com `LANDING_IMAGE=wallesonnn/heroguard-landing` — senão o site puxaria a
+imagem do app. Depois, atualizar as variáveis (`APP_IMAGE`/`APP_DB` no lugar de
+`PLATFORM_IMAGE`/`PLATFORM_DB`) e fazer **Update the stack** (o compose cria os
+serviços `landing` e `app` e remove os antigos).
+
+> Referências a `platform`/`plataforma` **anteriores a esta data** descrevem o
+> estado da época: significam o app. As imagens `wallesonnn/heroguard-platform`
+> já publicadas podem ser apagadas do Docker Hub.
+
+## Vídeo de abertura na landing — 2026-11-08
+
+O espaço reservado (simulação de 10 s) foi substituído pelo **vídeo real**. O
+`components/OpeningVideo.tsx` passou a controlar um elemento `<video>`,
+mantendo a mecânica aprovada em `docs/landing-page.md` §8.2.
+
+### Mídia
+
+| Arquivo | Tamanho | Origem |
+|---|---|---|
+| `public/videos/hero-1080p.mp4` | 8,2 MB | master de 45 MB reencodado (CRF 23, sem áudio) |
+| `public/videos/hero-720p.mp4` | 3,4 MB | 1280×720, CRF 24 |
+| `public/videos/hero-poster.jpg` | 105 KB | frame de 0,5 s |
+
+- O master original (45 MB, ~11,95 Mbps + AAC 320 kbps) **não** é servido nem
+  versionado: `public/videos/` está no `.gitignore` e o arquivo foi removido da
+  pasta. Redução de 82% sem perda perceptível (SSIM 0,9886).
+- `public/videos/` continua **entrando na imagem** Docker (o
+  `Dockerfile.dockerignore` não exclui a pasta); o build precisa rodar na
+  máquina que tem os arquivos.
+- O celular baixa o 720p: a escolha é feita no cliente por `matchMedia` em
+  `(max-width: 650px)`.
+
+### Comportamento
+
+- Abertura em camada fixa, autoplay **mudo**, contador e barra de progresso
+  ligados ao tempo real do vídeo (`duration`), não mais a 10 s fixos.
+- Botão **“ativar som” / “desativar som”** ao lado de “ir para a pagina”:
+  autoplay só é permitido mudo, então o áudio depende de gesto do visitante.
+- `ended` libera a página; “assistir novamente” recomeça do zero.
+- `prefers-reduced-motion` e URL com `#âncora` entram direto na página, sem
+  tocar sozinho.
+- Autoplay bloqueado pelo navegador não prende a navegação (libera como pular).
+
+### Layout
+
+- Caixa em **16:9** no desktop (hero até 880 px; abertura até 1060 px) e
+  **4:3** no mobile, com `object-fit: cover`.
+- O 4:3 foi escolhido após comparar 9:16, 4:5, 1:1 e 4:3: as proporções mais
+  estreitas cortavam o pai no primeiro plano (o vídeo não respeita, na prática,
+  a safe area 9:16 descrita na spec).
+- A camada de abertura passou a ser renderizada no `<body>` (via `createPortal`):
+  o `.hero` tem `isolation: isolate`, o que mantinha o cabeçalho acima do
+  escurecimento.
+- Textos sobre o vídeo (contador, legenda) usam paleta clara e um véu em
+  gradiente — no tema claro original ficavam ilegíveis sobre a imagem escura.
+
+### Verificação
+
+Medido com Chrome via DevTools Protocol (viewport emulado):
+
+- Desktop 1440×900: painel 1060×596 (16:9), centralizado, cabeçalho coberto
+  pelo escurecimento, rolagem bloqueada.
+- Mobile 390×844: painel 344×258 (4:3), sem overflow horizontal, servindo
+  `hero-720p.mp4`.
+- Clique real em “ativar som”: `muted` vai a `false` e o vídeo continua tocando.
+- Fim do vídeo: camada fecha, rolagem libera, foco vai para “assistir novamente”.
+- “assistir novamente”: camada volta e o vídeo toca do zero.
+
+### Publicação
+
+**v1.0.0 (2026-11-08)** — as três imagens foram publicadas no Docker Hub:
+
+| Imagem | Digest |
+|---|---|
+| `wallesonnn/heroguard-landing:v1.0.0` | `sha256:bc4fce4a…` |
+| `wallesonnn/heroguard-api:v1.0.0` | `sha256:1aae14ee…` |
+| `wallesonnn/heroguard-app:v1.0.0` | `sha256:1ae88fad…` |
+
+A imagem do site foi conferida rodando o container: `/usr/share/nginx/html/videos/`
+tem `hero-1080p.mp4` (8,2 MB), `hero-720p.mp4` (3,4 MB) e `hero-poster.jpg`
+(104,5 KB).
+
+**No ar em 2026-11-08** após o *Update the stack* no Portainer:
+
+| Verificação | Resultado |
+|---|---|
+| `https://heroguard.my/videos/hero-1080p.mp4` | `200` · `video/mp4` · `accept-ranges: bytes` · 8.615.798 bytes · `max-age=604800` |
+| `https://heroguard.my/videos/hero-720p.mp4` | `200` · 3.589.693 bytes |
+| `https://heroguard.my/videos/hero-poster.jpg` | `200` · `image/jpeg` · 107.040 bytes |
+| HTML da home | 2 × `hero-video` + 2 × `hero-poster.jpg`; o texto “Espaço reservado para o vídeo” não existe mais |
+| `https://app.heroguard.my/api/health` | `200` · `{"service":"heroguard-app"}` (banco e Supabase ok) |
 
 ## Pendências
 

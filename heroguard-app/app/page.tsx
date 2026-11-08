@@ -2,17 +2,17 @@ import { readSupabaseEnv } from "@/lib/supabase/env";
 
 export const dynamic = "force-dynamic";
 
-export default function PlatformHome() {
+export default function AppHome() {
   const supabase = readSupabaseEnv();
   const database = Boolean(process.env.DATABASE_URL);
 
   return (
     <main className="page">
       <div className="card">
-        <p className="eyebrow">HeroGuard · Plataforma</p>
+        <p className="eyebrow">HeroGuard · App</p>
         <h1>Esqueleto da aplicação</h1>
         <p>
-          Esta é a base da plataforma de produto, separada da landing page. O
+          Esta é a base do app de produto, separada da landing page. O
           runtime é Node (<code>next start</code>), com banco dedicado e
           autenticação pelo Supabase.
         </p>

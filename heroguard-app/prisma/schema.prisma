@@ -1,14 +1,14 @@
-// Prisma — plataforma HeroGuard
+// Prisma — app HeroGuard
 //
-// Banco DEDICADO: a plataforma usa o database "heroguard_app", separado do
+// Banco DEDICADO: o app usa o database "heroguard_app", separado do
 // banco "heroguard" da landing (tabela `waitlist`). Isolamento total:
-// migrações e `migrate reset` da plataforma nunca alcançam os leads.
+// migrações e `migrate reset` do app nunca alcançam os leads.
 //
 // O database é criado pelo serviço one-shot `db-init` da stack
 // (heroguard-docker/docker-compose.yml), antes deste container subir.
 //
 // A autenticação é do Supabase (Supabase Auth) — este banco guarda apenas
-// os dados de domínio da plataforma.
+// os dados de domínio do app.
 
 generator client {
   provider = "prisma-client-js"

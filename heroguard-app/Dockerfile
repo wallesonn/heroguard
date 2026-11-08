@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# ---------- Plataforma HeroGuard (Next dinâmico + Prisma) ----------
-# Build a partir da pasta platform/:  docker build -f platform/Dockerfile platform
+# ---------- App HeroGuard (Next dinâmico + Prisma) ----------
+# Build a partir da pasta heroguard-app/:  docker build -f heroguard-app/Dockerfile heroguard-app
 #
 # Runtime é Node (`next start`), diferente da landing (nginx estático).
 # As credenciais do Supabase são lidas em RUNTIME (variáveis do container):

@@ -6,6 +6,14 @@
 **Projeto:** ChatGuard (`chatguard-app`)  
 **Data:** 25 de Outubro de 2026  
 
+> **Nota de 2026-11-08 — ativo entregue e integrado.** O vídeo está na landing
+> como `public/videos/hero-1080p.mp4` (e `hero-720p.mp4` no mobile). O
+> comportamento em produção está em `docs/landing-page.md` §8.2 e o registro da
+> integração em `docs/implementation-progress.md`. Este documento continua
+> sendo a **especificação de produção** do ativo; "ChatGuard" e
+> `chatguard.com.br` são referências históricas (o projeto é HeroGuard desde
+> 2026-10-23). Duração entregue: 30,89 s.
+
 ---
 
 ## 1. Visão Geral e Objetivo

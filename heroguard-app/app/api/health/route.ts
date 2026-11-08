@@ -33,7 +33,7 @@ export async function GET() {
   const ok = checks.every((check) => check.ok);
 
   return Response.json(
-    { ok, service: "heroguard-platform", checks },
+    { ok, service: "heroguard-app", checks },
     { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } },
   );
 }

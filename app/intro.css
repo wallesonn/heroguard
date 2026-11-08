@@ -1,8 +1,7 @@
 /*
  * Camada de abertura (docs/landing-page.md, 8.2 — comportamento aprovado).
- * O espaço reservado fica em primeiro plano numa camada fixa; a landing page
- * continua visível atrás, escurecida e translúcida. Nenhum vídeo real existe:
- * tudo aqui é simulação claramente identificada.
+ * O vídeo fica em primeiro plano numa camada fixa; a landing page continua
+ * visível atrás, escurecida e translúcida.
  */
 
 .intro-overlay {
@@ -24,22 +23,88 @@
   transition: opacity 0.4s ease;
 }
 
+/* 16:9 sempre; a largura também respeita a altura disponível da janela. */
 .intro-foreground {
-  max-width: 1060px;
+  width: min(1060px, 100%, calc((100vh - 48px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  height: auto;
+  min-height: 0;
+  max-height: none;
   box-shadow: 0 45px 140px rgba(46, 38, 28, 0.45);
 }
 
-.intro-tag {
+/* O vídeo ocupa o painel inteiro; a caixa já está em 16:9, então não corta. */
+.hero-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0b1220;
+}
+
+/* Sobre o vídeo, o véu e os textos usam a paleta clara para dar contraste —
+   vale para a camada de abertura e para o painel pausado no hero. */
+.intro-foreground .screen-vignette,
+.hero > .hero-screen .screen-vignette {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(9, 13, 20, 0.62) 0%,
+      rgba(9, 13, 20, 0.12) 22%,
+      transparent 45%,
+      transparent 62%,
+      rgba(9, 13, 20, 0.55) 100%
+    ),
+    radial-gradient(ellipse at center, transparent 40%, rgba(9, 13, 20, 0.35) 100%);
+}
+
+.intro-foreground .sim-timer,
+.intro-foreground .screen-caption,
+.hero > .hero-screen .sim-timer,
+.hero > .hero-screen .screen-caption {
+  color: #f2ece0;
+}
+
+.intro-foreground .sim-state:before,
+.hero > .hero-screen .sim-state:before {
+  background: #f2ece0;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+}
+
+.intro-foreground .sim-count,
+.hero > .hero-screen .sim-count {
+  color: #fff;
+}
+
+.intro-foreground .caption-line,
+.hero > .hero-screen .caption-line {
+  background: #f2ece0;
+}
+
+/* Pausado: o ponto vira contorno, como no tema claro. */
+.is-sim-paused .sim-state:before {
+  background: transparent;
+  border: 1px solid #f2ece0;
+  box-shadow: none;
+}
+
+/* Controles da camada de abertura: som + pular, lado a lado. */
+.sim-controls {
   position: absolute;
   z-index: 4;
   top: 18px;
-  left: 30px;
-  margin: 0;
-  color: #7a6d59;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+}
+
+.sim-controls .sim-skip,
+.sim-controls .sim-sound {
+  position: static;
+  top: auto;
+  right: auto;
 }
 
 .sim-replay {
@@ -72,19 +137,32 @@
   background: rgba(47, 125, 114, 0.18);
 }
 
-/* Espaço reservado agora vem antes do título do hero. */
-.hero .hero-screen {
+/* O vídeo agora vem antes do título do hero. */
+.hero > .hero-screen {
   margin-bottom: 52px;
 }
 
 @media (max-width: 650px) {
-  .hero .hero-screen {
+  /* Mesma proporção do painel do hero no celular. */
+  .intro-foreground {
+    width: min(100%, calc((100vh - 48px) * 4 / 3));
+    aspect-ratio: 4 / 3;
+  }
+
+  .hero > .hero-screen {
     margin-bottom: 35px;
   }
 
-  .intro-tag {
+  .sim-controls {
     top: 46px;
-    left: 16px;
+    right: 12px;
+    gap: 6px;
+  }
+
+  .sim-controls .sim-skip,
+  .sim-controls .sim-sound {
+    padding: 0 10px;
+    font-size: 10px;
   }
 
   .sim-replay {

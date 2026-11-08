@@ -17,16 +17,17 @@ if [ -f .env ]; then
   set +a
 fi
 
-DOCKER_IMAGE="${DOCKER_IMAGE:-wallesonnn/heroguard-app}"
+LANDING_IMAGE="${LANDING_IMAGE:-wallesonnn/heroguard-landing}"
 API_IMAGE="${API_IMAGE:-wallesonnn/heroguard-api}"
-PLATFORM_IMAGE="${PLATFORM_IMAGE:-wallesonnn/heroguard-platform}"
+# Aplicação de produto (antes publicada como heroguard-platform).
+APP_IMAGE="${APP_IMAGE:-wallesonnn/heroguard-app}"
 DOCKER_PLATFORM="${DOCKER_PLATFORM:-linux/amd64}"
 
-echo "🔨 Building: ${DOCKER_IMAGE}:${VERSION} (${DOCKER_PLATFORM})"
+echo "🔨 Building: ${LANDING_IMAGE}:${VERSION} (${DOCKER_PLATFORM})"
 docker buildx build --platform "${DOCKER_PLATFORM}" --no-cache --progress=plain \
   -f heroguard-docker/Dockerfile \
-  -t "${DOCKER_IMAGE}:${VERSION}" \
-  -t "${DOCKER_IMAGE}:latest" \
+  -t "${LANDING_IMAGE}:${VERSION}" \
+  -t "${LANDING_IMAGE}:latest" \
   --push \
   .
 
@@ -40,19 +41,19 @@ docker buildx build --platform "${DOCKER_PLATFORM}" --no-cache --progress=plain 
   api
 
 echo ""
-# A plataforma lê o Supabase em RUNTIME — nada de credencial entra no build.
-echo "🔨 Building: ${PLATFORM_IMAGE}:${VERSION} (${DOCKER_PLATFORM})"
+# O app lê o Supabase em RUNTIME — nada de credencial entra no build.
+echo "🔨 Building: ${APP_IMAGE}:${VERSION} (${DOCKER_PLATFORM})"
 docker buildx build --platform "${DOCKER_PLATFORM}" --no-cache --progress=plain \
-  -f platform/Dockerfile \
-  -t "${PLATFORM_IMAGE}:${VERSION}" \
-  -t "${PLATFORM_IMAGE}:latest" \
+  -f heroguard-app/Dockerfile \
+  -t "${APP_IMAGE}:${VERSION}" \
+  -t "${APP_IMAGE}:latest" \
   --push \
-  platform
+  heroguard-app
 
 echo ""
 echo "✅ Build + push concluídos com sucesso! As imagens foram enviadas para o registry sem erros."
-echo "   📦 Site      : ${DOCKER_IMAGE}:${VERSION}"
+echo "   📦 Site      : ${LANDING_IMAGE}:${VERSION}"
 echo "   📦 API       : ${API_IMAGE}:${VERSION}"
-echo "   📦 Plataforma: ${PLATFORM_IMAGE}:${VERSION}"
-echo "   🏷️  Latest   : ${DOCKER_IMAGE}:latest · ${API_IMAGE}:latest · ${PLATFORM_IMAGE}:latest"
+echo "   📦 App       : ${APP_IMAGE}:${VERSION}"
+echo "   🏷️  Latest   : ${LANDING_IMAGE}:latest · ${API_IMAGE}:latest · ${APP_IMAGE}:latest"
 echo "   🚀 No Portainer, use as três tags acima e faça Update the stack."

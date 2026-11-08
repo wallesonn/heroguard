@@ -276,18 +276,15 @@ A primeira dobra deve introduzir o tema com uma pergunta forte:
 
 O hero deve conter uma área de vídeo ou conteúdo audiovisual cinematográfico e uma chamada para a lista de espera.
 
-**Comportamento na v0.1 (simulação):** não haverá arquivo de vídeo. O espaço reservado simulará a reprodução com um contador de 10 segundos e um indicador de progresso. Ao abrir a página, a simulação inicia automaticamente e a rolagem fica bloqueada. A navegação é liberada quando o contador chega a zero ou quando o visitante clica em **“ir para a pagina”**. Depois da liberação, a área permanece no topo do documento com a simulação pausada, e o visitante pode rolar a página.
+**Estado atual (2026-11-08): vídeo real integrado.** A simulação de 10 s da v0.1 foi substituída pelo vídeo de apresentação (30,89 s, 16:9). O componente `components/OpeningVideo.tsx` mantém a mecânica aprovada e passou a controlar o elemento `<video>`.
 
-Requisitos da simulação:
+Requisitos da camada de abertura:
 
-- O botão **“ir para a pagina”** deve ficar visível junto à área durante a contagem, para permitir pular a espera;
-- O contador deve ser apenas visual, sem alegar que existe processamento ou análise real;
+- O botão **“ir para a pagina”** fica visível junto ao vídeo durante a reprodução, para permitir pular a espera;
 - A rolagem bloqueada não deve prender o foco do teclado nem impedir o acesso ao conteúdo por leitores de tela;
-- O botão deve ser acionável por teclado.
+- Os botões devem ser acionáveis por teclado.
 
-#### Comportamento aprovado para a versão com vídeo real
-
-**Estado atual:** ainda não existe arquivo de vídeo; há somente o espaço reservado. Até a mídia ser fornecida, o comportamento de abertura deve ser desenvolvido e testado com uma simulação claramente identificada, sem alegar reprodução real.
+#### Comportamento da versão com vídeo real
 
 - Ao abrir a página, o vídeo inicia automaticamente em primeiro plano, como uma camada de abertura.
 - A landing page fica visível atrás do vídeo, escurecida e translúcida; durante a abertura, o vídeo é o foco visual.
@@ -297,7 +294,28 @@ Requisitos da simulação:
 - Deve haver um botão **“assistir novamente”** junto ao vídeo pausado. Ao acioná-lo, o vídeo recomeça em primeiro plano e a página volta a ficar escurecida ao fundo; ao terminar, a página é revelada novamente.
 - A transição entre a camada de abertura e a página deve ser suave e não pode deixar o conteúdo inacessível por teclado ou leitor de tela.
 
-Este comportamento descreve a versão com vídeo real; a simulação v0.1 continua sem arquivo de vídeo e está documentada separadamente acima.
+#### Áudio
+
+O autoplay do navegador só é permitido com o vídeo **mudo**, então a abertura começa sem som. O botão **“ativar som”** (ao lado de “ir para a pagina”) liga o áudio por gesto do visitante; acionado de novo, volta a “desativar som”. A escolha vale também para o “assistir novamente” na mesma visita.
+
+#### Formato, resolução e corte
+
+| Item | Valor |
+|---|---|
+| Arquivos | `public/videos/hero-1080p.mp4` (8,2 MB) e `public/videos/hero-720p.mp4` (3,4 MB) |
+| Poster | `public/videos/hero-poster.jpg` (105 KB) |
+| Codec | H.264 High, `yuv420p`, sem áudio, `moov` no início (faststart) |
+| Desktop | 1080p em caixa **16:9** (até 880 px no hero, até 1060 px na abertura) |
+| Mobile (≤650 px) | 720p em caixa **4:3** com `object-fit: cover` |
+
+O corte 4:3 no mobile foi escolhido depois de testar 9:16, 4:5 e 1:1: as proporções mais estreitas cortavam o pai no primeiro plano do vídeo. 4:3 é a mais alta que preserva a composição em todas as cenas conferidas.
+
+#### Acessibilidade
+
+- Com `prefers-reduced-motion: reduce`, a abertura **não** toca sozinha: a página já entra liberada e o vídeo fica em pausa no hero, disponível pelo “assistir novamente”.
+- Abrir a URL com `#âncora` também entra direto na página, sem camada de abertura.
+- A camada é renderizada no `<body>` (fora do `.hero`, que tem `isolation: isolate`), para que o escurecimento cubra também o cabeçalho fixo.
+- Se o navegador bloquear o autoplay, a navegação não fica presa: a camada libera como se o visitante tivesse pulado.
 
 ### 8.3 O mundo digital
 

@@ -4,8 +4,8 @@ import { SupabaseBrowserProvider } from "./supabase-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "HeroGuard — Plataforma",
-  description: "Área da plataforma HeroGuard para responsáveis.",
+  title: "HeroGuard — App",
+  description: "Área do app HeroGuard para responsáveis.",
   robots: { index: false, follow: false },
 };
 
