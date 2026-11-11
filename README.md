@@ -111,7 +111,9 @@ Após publicar as imagens, a atualização em produção é manual no Portainer:
 
 - `public/videos/` fica fora do Git mas **entra na imagem** quando presente
   no build local (ver `.gitignore` vs `heroguard-docker/Dockerfile.dockerignore`).
-- Vídeo de abertura (desde 2026-11-08): `hero-1080p.mp4` (8,2 MB),
-  `hero-720p.mp4` (3,4 MB, usado no mobile) e `hero-poster.jpg`, todos em
-  `public/videos/`. O componente é `components/OpeningVideo.tsx`; o
-  comportamento está em `docs/landing-page.md` §8.2.
+- Vídeo de abertura (desde 2026-11-11): `hero-1080p.mp4` (8,7 MB, com áudio
+  AAC), `hero-720p.mp4` (3,9 MB, usado no mobile) e `hero-poster.jpg`, todos
+  em `public/videos/`. A camada de abertura não tem controles: clique no vídeo
+  alterna o som; clique fora (ou Esc) fecha. Componente:
+  `components/OpeningVideo.tsx`; comportamento em `docs/landing-page.md` §8.2.
+  O master não fica no repositório (entraria na imagem).

@@ -1005,6 +1005,43 @@ A Cada 1 Minuto
   `Google Sheets account`.
 - Testado e confirmado pelo usuário em 2026-11-11.
 
+## Abertura sem controles + áudio no vídeo — 2026-11-11
+
+### Abertura limpa (decisão do usuário)
+
+Os controles sobrepostos atrapalhavam a visualização; a camada de abertura
+passou a mostrar **apenas o vídeo**:
+
+- Removidos da camada: botões "ativar som" e "ir para a pagina", contador,
+  barra de progresso, legenda e vinheta (`.sim-controls` e as regras de
+  contraste do overlay saíram do `intro.css`).
+- **Clique/toque no vídeo** alterna o som; **clique/toque fora** (no fundo
+  escurecido) ou **Esc** encerra a abertura.
+- Paridade de teclado: o painel recebe o foco; Enter/Espaço alternam o som.
+- O fim natural do vídeo, `prefers-reduced-motion`, URL com `#âncora`,
+  foco-fora e âncora-interna continuam liberando a página como antes.
+
+### Correção do áudio (falha minha na compressão de 2026-11-08)
+
+O som "não ativava" porque **os MP4 publicados não tinham trilha de áudio**:
+na compressão original usei `-an` para economizar ~1,2 MB e, ao implementar o
+controle de som depois, esqueci disso. Correção:
+
+- Trilha AAC 128 kbps do master mescleada nos dois arquivos **sem recodificar
+  o vídeo** (`-c:v copy`), preservando a qualidade validada:
+  `hero-1080p.mp4` 8,2 → **8,7 MB**; `hero-720p.mp4` 3,4 → **3,9 MB**.
+  Faststart confirmado nos dois.
+- Blindagem para iOS/Safari: o desmute agora acontece **dentro do gesto, de
+  forma síncrona** (`video.muted` no handler do clique) — o caminho
+  estado → efeito do React perde a janela de ativação. No replay, se o
+  navegador bloquear vídeo com som fora do gesto, tenta de novo mudo em vez
+  de fechar a abertura.
+- Verificado via CDP: contador de áudio decodificado crescendo durante a
+  reprodução; clique alterna `muted` sem pausar; toggle funciona nos dois
+  sentidos.
+- O master (45 MB) foi movido para **fora do repositório**
+  (`~/Movies/HeroGuard/`) — em `public/videos/` ele entraria na imagem Docker.
+
 ## Pendências
 
 - Fluxo n8n de **prospecção**: ler a planilha `HeroGuard_table`

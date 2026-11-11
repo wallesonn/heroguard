@@ -280,42 +280,48 @@ O hero deve conter uma área de vídeo ou conteúdo audiovisual cinematográfico
 
 Requisitos da camada de abertura:
 
-- O botão **“ir para a pagina”** fica visível junto ao vídeo durante a reprodução, para permitir pular a espera;
+- **Esc** encerra a abertura (única saída por teclado, já que não há botões);
 - A rolagem bloqueada não deve prender o foco do teclado nem impedir o acesso ao conteúdo por leitores de tela;
-- Os botões devem ser acionáveis por teclado.
+- O painel do vídeo recebe o foco ao abrir: **Enter/Espaço** alternam o som (paridade de teclado com o clique).
 
 #### Comportamento da versão com vídeo real
 
 - Ao abrir a página, o vídeo inicia automaticamente em primeiro plano, como uma camada de abertura.
 - A landing page fica visível atrás do vídeo, escurecida e translúcida; durante a abertura, o vídeo é o foco visual.
-- O visitante pode usar o botão **“ir para a pagina”** para encerrar a abertura antecipadamente.
-- Quando o vídeo terminar naturalmente — ou quando o visitante escolher ir para a página — a camada de abertura sai de primeiro plano e a landing page passa para primeiro plano.
-- Na página liberada, o vídeo permanece no topo, imediatamente antes do título do hero, em pausa.
-- Deve haver um botão **“assistir novamente”** junto ao vídeo pausado. Ao acioná-lo, o vídeo recomeça em primeiro plano e a página volta a ficar escurecida ao fundo; ao terminar, a página é revelada novamente.
+- **Sem controles sobrepostos** (decisão de 2026-11-11): durante a exibição não há botões, contador, barra de progresso nem legenda — apenas o vídeo.
+- **Clique/toque no vídeo** alterna o som (liga/desliga).
+- **Clique/toque fora do vídeo** (no fundo escurecido) ou a tecla **Esc** encerra a abertura e devolve a landing page normal.
+- Quando o vídeo terminar naturalmente, a camada de abertura sai de primeiro plano e a landing page passa para primeiro plano.
+- Na página liberada, o vídeo permanece no topo, imediatamente antes do título do hero, em pausa, com **"assistir novamente"**. Ao acioná-lo, o vídeo recomeça em primeiro plano e a página volta a ficar escurecida ao fundo; ao terminar, a página é revelada novamente.
 - A transição entre a camada de abertura e a página deve ser suave e não pode deixar o conteúdo inacessível por teclado ou leitor de tela.
 
 #### Áudio
 
-O autoplay do navegador só é permitido com o vídeo **mudo**, então a abertura começa sem som. O botão **“ativar som”** (ao lado de “ir para a pagina”) liga o áudio por gesto do visitante; acionado de novo, volta a “desativar som”. A escolha vale também para o “assistir novamente” na mesma visita.
+O autoplay do navegador só é permitido com o vídeo **mudo**, então a abertura começa sem som. O clique/toque no vídeo liga (e desliga) o áudio. O desmute é feito **dentro do gesto, de forma síncrona** — necessário no iOS/Safari, onde o caminho estado → efeito do React perde a permissão de áudio. Se o navegador bloquear o replay *com som* fora do gesto, o vídeo tenta de novo mudo em vez de fechar a abertura.
 
 #### Formato, resolução e corte
 
 | Item | Valor |
 |---|---|
-| Arquivos | `public/videos/hero-1080p.mp4` (8,2 MB) e `public/videos/hero-720p.mp4` (3,4 MB) |
+| Arquivos | `public/videos/hero-1080p.mp4` (8,7 MB) e `public/videos/hero-720p.mp4` (3,9 MB) |
 | Poster | `public/videos/hero-poster.jpg` (105 KB) |
-| Codec | H.264 High, `yuv420p`, sem áudio, `moov` no início (faststart) |
+| Codec | H.264 High + **AAC 128 kbps**, `moov` no início (faststart) |
 | Desktop | 1080p em caixa **16:9** (até 880 px no hero, até 1060 px na abertura) |
 | Mobile (≤650 px) | 720p em caixa **4:3** com `object-fit: cover` |
 
 O corte 4:3 no mobile foi escolhido depois de testar 9:16, 4:5 e 1:1: as proporções mais estreitas cortavam o pai no primeiro plano do vídeo. 4:3 é a mais alta que preserva a composição em todas as cenas conferidas.
+
+> O master original (45 MB) **não** fica em `public/videos/` — entraria na
+> imagem Docker. Os arquivos publicados são derivados dele; ao trocar o vídeo,
+> gerar as duas versões e o poster e mantê-lo fora de `public/`.
 
 #### Acessibilidade
 
 - Com `prefers-reduced-motion: reduce`, a abertura **não** toca sozinha: a página já entra liberada e o vídeo fica em pausa no hero, disponível pelo “assistir novamente”.
 - Abrir a URL com `#âncora` também entra direto na página, sem camada de abertura.
 - A camada é renderizada no `<body>` (fora do `.hero`, que tem `isolation: isolate`), para que o escurecimento cubra também o cabeçalho fixo.
-- Se o navegador bloquear o autoplay, a navegação não fica presa: a camada libera como se o visitante tivesse pulado.
+- Se o navegador bloquear o autoplay, a navegação não fica presa: a camada libera como se o visitante tivesse fechado.
+- Ao fechar (Esc, clique fora ou fim do vídeo), o foco vai para o botão "assistir novamente".
 
 ### 8.3 O mundo digital
 
