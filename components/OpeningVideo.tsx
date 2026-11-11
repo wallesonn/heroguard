@@ -6,14 +6,18 @@
  * visível atrás, escurecida e translúcida; rolagem bloqueada (sem prender foco
  * nem leitores de tela).
  *
+ * Durante a abertura não há controles sobrepostos — apenas o vídeo:
+ * - Clique/toque no vídeo: alterna o som (o autoplay começa mudo).
+ * - Clique/toque fora do vídeo (ou tecla Esc): encerra a abertura.
+ * - O fim natural do vídeo também libera a página.
+ *
  * Estados:
  * - opening: camada fixa em primeiro plano, vídeo tocando mudo.
  * - revealed: camada encerrada; o vídeo fica no hero, antes do título, em
  *   pausa, com o botão "assistir novamente".
  *
- * Autoplay só é permitido mudo; o som é opcional e ativado por gesto do
- * usuário. Com `prefers-reduced-motion`, a abertura não toca sozinha: a página
- * entra liberada e o vídeo fica em pausa no hero.
+ * Com `prefers-reduced-motion`, a abertura não toca sozinha: a página entra
+ * liberada e o vídeo fica em pausa no hero.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -58,13 +62,10 @@ export default function OpeningVideo() {
 
   const openingVideoRef = useRef<HTMLVideoElement | null>(null);
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
-  const skipBtnRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const replayRef = useRef<HTMLButtonElement | null>(null);
   const statusRef = useRef<HTMLParagraphElement | null>(null);
-  const fillRef = useRef<HTMLSpanElement | null>(null);
-  const clockRef = useRef<HTMLSpanElement | null>(null);
   const replayActionRef = useRef<(() => void) | null>(null);
-  const skipActionRef = useRef<(() => void) | null>(null);
   const releaseRef = useRef<(reason: ReleaseReason) => void>(() => {});
   const mutedRef = useRef(true);
 
@@ -79,6 +80,7 @@ export default function OpeningVideo() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
   // Ciclo de vida da abertura: bloqueio de rolagem, liberação e foco.
   useEffect(() => {
     const root = document.documentElement;
@@ -104,6 +106,12 @@ export default function OpeningVideo() {
       if (event.touches.length === 1) event.preventDefault();
     };
     const blockKeys = (event: KeyboardEvent) => {
+      // Esc encerra a abertura — único controle por teclado que restou.
+      if (event.key === "Escape") {
+        event.preventDefault();
+        release("skip");
+        return;
+      }
       if (!SCROLL_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
       if ((event.key === " " || event.key === "Spacebar") && isInteractive(event.target)) return;
       event.preventDefault();
@@ -189,19 +197,17 @@ export default function OpeningVideo() {
       setPhase("opening");
       if (statusRef.current) {
         statusRef.current.textContent =
-          "Vídeo de apresentação em reprodução. A rolagem é liberada ao final ou pelo botão ir para a pagina.";
+          "Vídeo de apresentação em reprodução sem som. Clique no vídeo para ativar o som; clique fora dele ou pressione Esc para ir para a página.";
       }
-      // O botão de pular é o controle principal da camada: recebe o foco.
-      // O atraso espera o React montar a camada (no replay ela ainda não existe).
+      // O painel recebe o foco: é dele que Esc e Enter/Space partem.
       focusId = window.setTimeout(() => {
         if (!disposed && !released) {
-          skipBtnRef.current?.focus({ preventScroll: true });
+          panelRef.current?.focus({ preventScroll: true });
         }
       }, 60);
     };
 
     replayActionRef.current = startOpening;
-    skipActionRef.current = () => release("skip");
 
     // Abrir/recarregar com âncora na URL não bloqueia: página liberada e vídeo
     // pausado. Quem prefere menos movimento também entra direto na página.
@@ -235,32 +241,17 @@ export default function OpeningVideo() {
     video.currentTime = 0;
     video.muted = mutedRef.current;
     // Autoplay mudo pode ser bloqueado pelo navegador: nesse caso a página
-    // não fica presa — libera como se o visitante tivesse pulado.
-    void video.play().catch(() => releaseRef.current("skip"));
+    // não fica presa — libera como se o visitante tivesse fechado.
+    void video.play().catch(() => {
+      // Safari pode bloquear vídeo COM som quando o replay ocorre fora do
+      // gesto: tenta de novo mudo, em vez de fechar a abertura.
+      video.muted = true;
+      setMuted(true);
+      void video.play().catch(() => releaseRef.current("skip"));
+    });
     // `mounted` entra nas dependências porque a camada é remontada quando
     // passa a ser renderizada no <body>.
   }, [phase, src, mounted]);
-
-  // Barra de progresso e contador seguem o tempo real do vídeo.
-  useEffect(() => {
-    if (phase !== "opening") return;
-    let rafId = 0;
-    const tick = () => {
-      const video = openingVideoRef.current;
-      if (video && video.duration > 0) {
-        const ratio = Math.min(1, video.currentTime / video.duration);
-        if (fillRef.current) {
-          fillRef.current.style.transform = `scaleX(${ratio})`;
-        }
-        if (clockRef.current) {
-          clockRef.current.textContent = formatClock(video.duration - video.currentTime);
-        }
-      }
-      rafId = window.requestAnimationFrame(tick);
-    };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [phase]);
 
   useEffect(() => {
     if (openingVideoRef.current) openingVideoRef.current.muted = muted;
@@ -269,12 +260,39 @@ export default function OpeningVideo() {
 
   const opening = phase === "opening" || phase === "leaving";
 
+  // O unmute precisa acontecer DENTRO do gesto, de forma síncrona: no
+  // iOS/Safari, o caminho estado → efeito do React acontece fora da janela de
+  // ativação e o áudio não é liberado.
+  const toggleSound = () => {
+    const video = openingVideoRef.current;
+    if (video) {
+      video.muted = !video.muted;
+      video.volume = 1;
+    }
+    setMuted((value) => !value);
+  };
+
+  // Sem controles sobrepostos: apenas o vídeo. Clique no vídeo alterna o som;
+  // clique no fundo (fora do vídeo) encerra a abertura.
   const overlay = opening ? (
-    <div className={`intro-overlay${phase === "leaving" ? " is-leaving" : ""}`}>
+    <div
+      className={`intro-overlay${phase === "leaving" ? " is-leaving" : ""}`}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest(".intro-foreground")) return;
+        releaseRef.current("skip");
+      }}
+    >
       <div
         className="hero-screen intro-foreground"
         role="group"
-        aria-label="Abertura: vídeo de apresentação"
+        aria-label="Vídeo de apresentação. Clique no vídeo para ativar o som; clique fora ou pressione Esc para ir para a página."
+        tabIndex={-1}
+        ref={panelRef}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          toggleSound();
+        }}
       >
         <video
           ref={openingVideoRef}
@@ -284,43 +302,12 @@ export default function OpeningVideo() {
           preload="auto"
           playsInline
           muted={muted}
+          onClick={toggleSound}
           onLoadedMetadata={(event) => {
             if (event.currentTarget.duration) setDuration(event.currentTarget.duration);
           }}
           onEnded={() => releaseRef.current("end")}
         />
-        <div className="screen-vignette" aria-hidden="true"></div>
-        <div className="screen-caption">
-          <span className="caption-line"></span>
-          <span>Uma história sobre estar por perto</span>
-        </div>
-        <div className="sim-timer">
-          <span className="sim-state">Reprodução</span>
-          <span className="sim-count" ref={clockRef}>
-            {duration > 0 ? formatClock(duration) : "--:--"}
-          </span>
-        </div>
-        <div className="sim-progress">
-          <span ref={fillRef}></span>
-        </div>
-        <div className="sim-controls">
-          <button
-            className="sim-skip sim-sound"
-            type="button"
-            aria-pressed={!muted}
-            onClick={() => setMuted((value) => !value)}
-          >
-            {muted ? "ativar som" : "desativar som"}
-          </button>
-          <button
-            className="sim-skip"
-            type="button"
-            ref={skipBtnRef}
-            onClick={() => skipActionRef.current?.()}
-          >
-            ir para a pagina
-          </button>
-        </div>
       </div>
     </div>
   ) : null;

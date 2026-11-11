@@ -102,7 +102,8 @@ Instruções para agentes que trabalham neste repositório.
   substituiu `middleware.ts`).
 - Postgres da stack: `db:5432` sem porta no host (a VPS já tem outro
   Postgres na 5432). Também está na rede `web` com alias `heroguard-db`
-  para o n8n (mesma VPS) consultar a tabela `waitlist`.
+  para o n8n (mesma VPS) consultar a tabela `waitlist` e marcar o status de
+  sincronização (`novo` → `waitlist`) — detalhes em `docs/database.md`, seção 4.
 - `POSTGRES_USER`/`POSTGRES_PASSWORD` só valem na **primeira criação** do
   volume `pgdata`; depois disso, trocar a variável no stack NÃO muda a senha
   do banco — use `ALTER USER` dentro do container ou recrie o volume.

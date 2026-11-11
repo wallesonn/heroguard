@@ -1,7 +1,8 @@
 /*
  * Camada de abertura (docs/landing-page.md, 8.2 — comportamento aprovado).
- * O vídeo fica em primeiro plano numa camada fixa; a landing page continua
- * visível atrás, escurecida e translúcida.
+ * O vídeo fica em primeiro plano numa camada fixa, SEM controles sobrepostos;
+ * a landing page continua visível atrás, escurecida e translúcida.
+ * Clique no vídeo alterna o som; clique no fundo encerra (regra no componente).
  */
 
 .intro-overlay {
@@ -16,6 +17,7 @@
   -webkit-backdrop-filter: blur(9px);
   backdrop-filter: blur(9px);
   animation: intro-fade-in 0.45s ease both;
+  cursor: pointer;
 }
 
 .intro-overlay.is-leaving {
@@ -31,6 +33,12 @@
   min-height: 0;
   max-height: none;
   box-shadow: 0 45px 140px rgba(46, 38, 28, 0.45);
+  outline: none;
+}
+
+.intro-foreground:focus-visible {
+  outline: 3px solid #8ee8f4;
+  outline-offset: 3px;
 }
 
 /* O vídeo ocupa o painel inteiro; a caixa já está em 16:9, então não corta. */
@@ -44,9 +52,11 @@
   background: #0b1220;
 }
 
-/* Sobre o vídeo, o véu e os textos usam a paleta clara para dar contraste —
-   vale para a camada de abertura e para o painel pausado no hero. */
-.intro-foreground .screen-vignette,
+.intro-foreground .hero-video {
+  cursor: pointer;
+}
+
+/* Sobre o vídeo pausado no hero, o véu e os textos usam a paleta clara. */
 .hero > .hero-screen .screen-vignette {
   background:
     linear-gradient(
@@ -60,25 +70,20 @@
     radial-gradient(ellipse at center, transparent 40%, rgba(9, 13, 20, 0.35) 100%);
 }
 
-.intro-foreground .sim-timer,
-.intro-foreground .screen-caption,
 .hero > .hero-screen .sim-timer,
 .hero > .hero-screen .screen-caption {
   color: #f2ece0;
 }
 
-.intro-foreground .sim-state:before,
 .hero > .hero-screen .sim-state:before {
   background: #f2ece0;
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
 }
 
-.intro-foreground .sim-count,
 .hero > .hero-screen .sim-count {
   color: #fff;
 }
 
-.intro-foreground .caption-line,
 .hero > .hero-screen .caption-line {
   background: #f2ece0;
 }
@@ -88,23 +93,6 @@
   background: transparent;
   border: 1px solid #f2ece0;
   box-shadow: none;
-}
-
-/* Controles da camada de abertura: som + pular, lado a lado. */
-.sim-controls {
-  position: absolute;
-  z-index: 4;
-  top: 18px;
-  right: 20px;
-  display: flex;
-  gap: 8px;
-}
-
-.sim-controls .sim-skip,
-.sim-controls .sim-sound {
-  position: static;
-  top: auto;
-  right: auto;
 }
 
 .sim-replay {
@@ -151,18 +139,6 @@
 
   .hero > .hero-screen {
     margin-bottom: 35px;
-  }
-
-  .sim-controls {
-    top: 46px;
-    right: 12px;
-    gap: 6px;
-  }
-
-  .sim-controls .sim-skip,
-  .sim-controls .sim-sound {
-    padding: 0 10px;
-    font-size: 10px;
   }
 
   .sim-replay {

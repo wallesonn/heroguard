@@ -3,7 +3,7 @@
 Referência única do banco da stack: os **dois databases**, as tabelas, quem
 escreve em cada uma, as integrações de leitura (n8n) e as regras de evolução.
 
-**Atualizado em:** 2026-11-10
+**Atualizado em:** 2026-11-11
 **Fonte de verdade:** `api/server.js` (banco da landing) e
 `heroguard-app/prisma/schema.prisma` (banco do app). Este documento descreve o
 que está no código — se divergir, o código vence.
@@ -71,7 +71,7 @@ Leads capturados pelo modal da landing.
 | `name` | `text` | NOT NULL |
 | `email` | `text` | NOT NULL — único **em par com `phone`** |
 | `phone` | `text` | NOT NULL — dígitos apenas; completa a chave de deduplicação |
-| `status` | `text` | NOT NULL, default `'novo'` |
+| `status` | `text` | NOT NULL, default `'novo'` — **estado de sincronização**: `novo` (aguardando espelho na planilha) ou `waitlist` (já está na planilha) |
 | `consent_version` | `text` | nullable — versão do aviso de privacidade aceita |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` |
@@ -82,7 +82,7 @@ Leads capturados pelo modal da landing.
 |---|---|---|
 | PK | `id` | identidade |
 | `waitlist_email_phone_key` | `(email, phone)` (UNIQUE) | deduplicação: o par identifica o lead |
-| `waitlist_status_created_idx` | `(status, created_at DESC)` | fila de contato (`status = 'novo'`) |
+| `waitlist_status_created_idx` | `(status, created_at DESC)` | busca dos leads pendentes de sincronização (`status = 'novo'`) |
 
 DDL efetivo (`api/server.js`, executado na inicialização do container):
 
@@ -218,21 +218,27 @@ quando o primeiro entrar:
 
 ---
 
-## 4. Integrações de leitura — n8n
+## 4. Integração com o n8n — espelho no Google Sheets
 
-O n8n (mesma VPS, rede `web`) **lê** a `waitlist` e **nunca escreve** no banco.
+O n8n (mesma VPS, rede `web`) **lê** a `waitlist` e **escreve somente o estado
+de sincronização** (`status: 'novo' → 'waitlist'`). Nenhum outro campo é
+alterado pelo n8n.
 
 | Item | Valor |
 |---|---|
 | Workflow | `HeroGuard — Waitlist → Google Sheets (polling)` (`bSD6pfqyJgBsZW3q`) |
 | Gatilho | Schedule, a cada 1 minuto |
-| Conexão | host `heroguard-db`, porta `5432`, database `heroguard`, usuário `heroguard` |
-| Consulta | `SELECT id, name, email, phone, status, updated_at FROM waitlist WHERE updated_at > $1::timestamptz ORDER BY updated_at ASC` |
-| Marcador | *workflow static data* (`since`), começa em `1970-01-01` (primeira execução sincroniza tudo) |
+| Conexão | host `heroguard-db`, porta `5432`, database `heroguard`, usuário `heroguard` (credencial `Postgres FestaComIA`) |
+| Consulta | `SELECT id, name, email, phone, status FROM waitlist WHERE status = 'novo' ORDER BY created_at ASC` |
+| Atualização | `UPDATE waitlist SET status = 'waitlist', updated_at = now() WHERE id IN (…)` (após gravar na planilha) |
 | Destino | planilha **`HeroGuard_table`**, aba **`waitlist`**, `appendOrUpdate` com correspondência por **`id`** |
 
-A correspondência é por **`id`** (nunca por e-mail): com a regra do par
-`(email, phone)`, o mesmo e-mail pode existir em várias linhas — casar por
+Sem marcador (*static data*): o **próprio `status` do banco** é o estado da
+sincronização. Um lead entra como `'novo'` (a API sempre grava assim), é
+espelhado na planilha e vira `'waitlist'` — nunca mais é reprocessado.
+
+A correspondência na planilha é por **`id`** (nunca por e-mail): com a regra do
+par `(email, phone)`, o mesmo e-mail pode existir em várias linhas — casar por
 e-mail mesclaria leads distintos numa linha só.
 
 ### Contrato da planilha
@@ -249,23 +255,26 @@ id | nome | email | whatsapp | status
 | `nome` | `name` |
 | `email` | `email` |
 | `whatsapp` | `phone` |
-| `status` | `status` |
+| `status` | `status` — gravado com o valor `'novo'` no momento da sincronização |
+
+### Duas semânticas de `status` (não confundir)
+
+| Onde | Valores | Quem controla |
+|---|---|---|
+| **Banco** (`waitlist.status`) | `novo` → `waitlist` | o workflow de espelho (estado da sincronização) |
+| **Planilha** (coluna `status`) | `novo` → `contatado` → … | o fluxo de **prospecção** (aqui está o funil de contato) |
+
+O workflow só escreve na linha quando o lead sai de `novo`; depois disso a
+linha da planilha pertence à prospecção — nada do n8n sobrescreve.
 
 ### Regras
 
-- **Somente leitura.** Se algum dia o n8n precisar escrever `status` no banco,
-  isso deve virar uma rota autenticada na API (`PATCH /api/waitlist/:id`), não
-  SQL direto — assim a validação e a auditoria ficam em um lugar só.
-- O polling **escreve** o `status` na planilha (decisão do usuário,
-  2026-11-10): leads novos chegam como `novo`. Como um reenvio do mesmo par
-  não mexe em `updated_at`, o polling não reescreve a linha — o valor que o
-  fluxo de prospecção colocar lá **não é sobrescrito**.
-- A planilha é a base de trabalho da **prospecção**; o `status` lá dentro é
-  controlado pelo fluxo de contato (`novo` → `contatado` → …).
+- O n8n só altera `status` (e `updated_at`) no banco. Qualquer outra escrita
+  de domínio deve virar rota autenticada na API, não SQL no workflow.
 - **Mudou a `waitlist`?** Atualize, na mesma alteração: `api/server.js`, este
-  documento, a query do workflow e o cabeçalho da planilha.
-- O marcador só persiste em **execuções de produção**; execução manual repete a
-  última janela, mas o upsert por `id` não duplica linhas.
+  documento, as queries do workflow e o cabeçalho da planilha.
+- Sem leads com `status = 'novo'`, a query retorna 0 itens e o resto do fluxo
+  é pulado — nada acontece.
 
 ---
 

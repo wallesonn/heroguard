@@ -979,11 +979,39 @@ O workflow `HeroGuard — Waitlist → Google Sheets (polling)`
   WhatsApp) — o fluxo de contato em si ainda está por construir.
 - Contrato completo e schema atualizados em `docs/database.md` (seção 4).
 
+## Espelho da waitlist sem marcador — status no banco — 2026-11-11
+
+A pedido do usuário, o mecanismo de *polling* do workflow
+`HeroGuard — Waitlist → Google Sheets (polling)` (`bSD6pfqyJgBsZW3q`) deixou
+de usar marcador em *workflow static data* (`Ler Marcador` / `Avançar Marcador`
+foram removidos). O **estado da sincronização passou a viver no próprio
+`status` da tabela**:
+
+```
+A Cada 1 Minuto
+  → Buscar Leads Novos   SELECT … WHERE status = 'novo'
+  → Gravar na Planilha   upsert por id (HeroGuard_table, aba waitlist)
+  → Marcar como Waitlist UPDATE waitlist SET status = 'waitlist',
+                         updated_at = now() WHERE id IN (…)   [executeOnce]
+```
+
+- Sem leads novos, a query devolve 0 itens e o resto do fluxo é pulado.
+- A planilha recebe `status = 'novo'` (valor no momento da consulta); o
+  `waitlist` fica só no banco. Duas semânticas distintas: **banco** = estado
+  de sincronização, **planilha** = funil de prospecção (`novo` → `contatado`…).
+- Atualização aplicada via MCP do n8n (SDK), validada antes com
+  `validate_workflow`. Credencial do Postgres: `Postgres FestaComIA` (o nome
+  "Postgres Hero" não existia; o servidor auto-atribuiu) — Google Sheets:
+  `Google Sheets account`.
+- Testado e confirmado pelo usuário em 2026-11-11.
+
 ## Pendências
 
-- Fluxo n8n de contato: consultar `waitlist` (`status = 'novo'`), enviar
-  próximos passos pelo WhatsApp e marcar `status = 'contatado'`. Ainda a
-  construir. Host do banco para o n8n: `heroguard-db` (rede `web`).
+- Fluxo n8n de **prospecção**: ler a planilha `HeroGuard_table`
+  (`status = 'novo'`), enviar os próximos passos pelo WhatsApp e marcar
+  `contatado` na própria planilha. Ainda a construir. (No banco, o lead já
+  espelhado fica com `status = 'waitlist'` — estado de sincronização, não de
+  contato.)
 - Verificar pós-v0.1.7 (quando conveniente): `\d waitlist` em produção e
   teste confirmando que `ip`, `user_agent`, `consent_at` e `source` saíram.
 - Fallback do nginx: rotas inexistentes (ex.: `/wp-admin/...`) hoje devolvem
