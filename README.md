@@ -94,6 +94,8 @@ Após publicar as imagens, a atualização em produção é manual no Portainer:
 
 - [`docs/landing-page.md`](docs/landing-page.md) — especificação da página
 - [`docs/product-concept.md`](docs/product-concept.md) — conceito do produto
+- [`docs/database.md`](docs/database.md) — estrutura do banco: `waitlist`, banco
+  do app (Prisma), integrações de leitura do n8n e regras de evolução
 - [`docs/implementation-progress.md`](docs/implementation-progress.md) —
   registro de implementação, verificações e do deploy de 2026-10-19
 - [`heroguard-app/README.md`](heroguard-app/README.md) — app: Prisma, Supabase,

@@ -17,7 +17,9 @@ Instruções para agentes que trabalham neste repositório.
   `heroguard` (repo), `heroguard-docker` (deploy), `heroguard-app` e `api`.
 - Dois databases no mesmo Postgres: **`heroguard`** (tabela `waitlist`, da
   landing, via `api`) e **`heroguard_app`** (dados de produto, via Prisma no
-  app, criado pelo serviço one-shot `db-init`).
+  app, criado pelo serviço one-shot `db-init`). Esquema completo, donos de cada
+  tabela e contrato do n8n em `docs/database.md` — atualizar junto de qualquer
+  mudança de schema.
 - Domínio alterado de `heroguard.life` para `heroguard.my` em 2026-10-23
   (decisão do usuário). `heroguard.life` fica só como referência histórica na
   documentação; não voltar a usá-lo sem pedido explícito.

@@ -6,6 +6,11 @@
  *   POST /api/waitlist  { name, email, phone, consent, consentVersion? }
  *   GET  /api/health    verifica a conexão com o banco
  *
+ * Regras de gravação (2026-11-09, decisão do usuário): o PAR (email, phone)
+ * identifica o lead. E-mail E WhatsApp já existentes juntos = reenvio, não
+ * grava (responde duplicate). Só um dos dois iguais = registro novo com
+ * status 'novo'.
+ *
  * O schema é criado/garantido na inicialização (idempotente), para o deploy
  * no Portainer não depender de um passo manual de migração.
  */
@@ -46,8 +51,15 @@ const SCHEMA_SQL = `
     updated_at timestamptz NOT NULL DEFAULT now()
   );
 
-  CREATE UNIQUE INDEX IF NOT EXISTS waitlist_email_key ON waitlist (email);
+  /* Identidade do lead (2026-11-09, decisão do usuário): o PAR (email, phone)
+   * é único. Mesmo e-mail com outro WhatsApp (ou o contrário) gera registro
+   * novo; os dois juntos são um reenvio e não gravam nada. */
+  CREATE UNIQUE INDEX IF NOT EXISTS waitlist_email_phone_key ON waitlist (email, phone);
   CREATE INDEX IF NOT EXISTS waitlist_status_created_idx ON waitlist (status, created_at DESC);
+
+  /* Migração idempotente: derruba o índice único de e-mail puro (válido até
+   * 2026-11-08) das bases criadas antes do par (email, phone). */
+  DROP INDEX IF EXISTS waitlist_email_key;
 
   /* Migração (2026-10-28, decisão do usuário): ip, user_agent, consent_at e
    * source removidos — minimização de dados (LGPD). O IP é usado apenas em
@@ -63,12 +75,8 @@ const SCHEMA_SQL = `
 const INSERT_SQL = `
   INSERT INTO waitlist (name, email, phone, consent_version)
   VALUES ($1, $2, $3, $4)
-  ON CONFLICT (email) DO UPDATE SET
-    name = EXCLUDED.name,
-    phone = EXCLUDED.phone,
-    consent_version = EXCLUDED.consent_version,
-    updated_at = now()
-  RETURNING id, status;
+  ON CONFLICT (email, phone) DO NOTHING
+  RETURNING id;
 `;
 
 /* ---------- Rate limit em memória (por IP) ---------- */
@@ -213,6 +221,12 @@ async function handleWaitlist(req, res) {
       value.phone,
       value.consentVersion,
     ]);
+
+    if (result.rows.length === 0) {
+      /* E-mail e WhatsApp já cadastrados juntos: reenvio, não grava. */
+      sendJson(res, 200, { ok: true, duplicate: true });
+      return;
+    }
 
     sendJson(res, 201, { ok: true, id: String(result.rows[0].id) });
   } catch (dbError) {

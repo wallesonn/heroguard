@@ -66,6 +66,7 @@ function maskPhone(value: string): string {
 export function WaitlistProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [duplicate, setDuplicate] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -84,6 +85,7 @@ export function WaitlistProvider({ children }: Readonly<{ children: ReactNode }>
   const close = () => {
     setOpen(false);
     setSent(false);
+    setDuplicate(false);
     setConsent(false);
     triggerRef.current?.focus({ preventScroll: true });
   };
@@ -92,6 +94,7 @@ export function WaitlistProvider({ children }: Readonly<{ children: ReactNode }>
     triggerRef.current = trigger;
     setError("");
     setSent(false);
+    setDuplicate(false);
     setConsent(false);
     setOpen(true);
   };
@@ -192,13 +195,16 @@ export function WaitlistProvider({ children }: Readonly<{ children: ReactNode }>
         signal: controller.signal,
       });
 
-      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; duplicate?: boolean }
+        | null;
 
       if (!response.ok) {
         setError(payload?.error ?? "Não foi possível enviar seus dados agora. Tente novamente.");
         return;
       }
 
+      setDuplicate(payload?.duplicate === true);
       setSent(true);
     } catch {
       setError("Não conseguimos enviar seus dados. Verifique sua conexão e tente novamente.");
@@ -246,11 +252,23 @@ export function WaitlistProvider({ children }: Readonly<{ children: ReactNode }>
             {sent ? (
               <div className="waitlist-success">
                 <span className="waitlist-success-icon" aria-hidden="true">✓</span>
-                <h3 id="waitlist-title">Dados recebidos</h3>
-                <p>
-                  Recebemos seus dados de contato. Em breve enviaremos os
-                  próximos passos diretamente no seu WhatsApp para você começar.
-                </p>
+                {duplicate ? (
+                  <>
+                    <h3 id="waitlist-title">Você já está na lista</h3>
+                    <p>
+                      Já recebemos este e-mail e WhatsApp. Em breve enviaremos os
+                      próximos passos diretamente no seu WhatsApp para você começar.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 id="waitlist-title">Dados recebidos</h3>
+                    <p>
+                      Recebemos seus dados de contato. Em breve enviaremos os
+                      próximos passos diretamente no seu WhatsApp para você começar.
+                    </p>
+                  </>
+                )}
                 <button className="waitlist-submit" type="button" ref={closeRef} onClick={close}>
                   Fechar
                 </button>
