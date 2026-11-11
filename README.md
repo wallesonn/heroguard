@@ -45,7 +45,9 @@ A landing é uma página de apresentação e conversão com **cadastro real**:
 o modal da lista de espera envia nome, e-mail e telefone para a API
 (`POST /api/waitlist`), que grava na tabela `waitlist` do Postgres da própria
 stack (validação, consentimento com versão do aviso e limite por IP). O
-contato pelos leads será feito por fluxo n8n que consulta essa tabela.
+**par e-mail + WhatsApp** identifica o lead: os dois já cadastrados juntos
+não gravam de novo; só um dos dois iguais cria registro novo. O contato pelos
+leads será feito por fluxo n8n que consulta essa tabela.
 Funcionalidades de produto (monitoramento, classificação, integrações)
 permanecem conceituais e todas as demonstrações usam dados fictícios.
 

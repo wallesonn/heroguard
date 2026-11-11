@@ -3,7 +3,7 @@
 Referência única do banco da stack: os **dois databases**, as tabelas, quem
 escreve em cada uma, as integrações de leitura (n8n) e as regras de evolução.
 
-**Atualizado em:** 2026-11-09
+**Atualizado em:** 2026-11-10
 **Fonte de verdade:** `api/server.js` (banco da landing) e
 `heroguard-app/prisma/schema.prisma` (banco do app). Este documento descreve o
 que está no código — se divergir, o código vence.
@@ -69,8 +69,8 @@ Leads capturados pelo modal da landing.
 |---|---|---|
 | `id` | `bigint` | `GENERATED ALWAYS AS IDENTITY`, PK |
 | `name` | `text` | NOT NULL |
-| `email` | `text` | NOT NULL, **único** |
-| `phone` | `text` | NOT NULL |
+| `email` | `text` | NOT NULL — único **em par com `phone`** |
+| `phone` | `text` | NOT NULL — dígitos apenas; completa a chave de deduplicação |
 | `status` | `text` | NOT NULL, default `'novo'` |
 | `consent_version` | `text` | nullable — versão do aviso de privacidade aceita |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` |
@@ -81,7 +81,7 @@ Leads capturados pelo modal da landing.
 | Nome | Colunas | Para quê |
 |---|---|---|
 | PK | `id` | identidade |
-| `waitlist_email_key` | `email` (UNIQUE) | chave do upsert |
+| `waitlist_email_phone_key` | `(email, phone)` (UNIQUE) | deduplicação: o par identifica o lead |
 | `waitlist_status_created_idx` | `(status, created_at DESC)` | fila de contato (`status = 'novo'`) |
 
 DDL efetivo (`api/server.js`, executado na inicialização do container):
@@ -98,33 +98,49 @@ CREATE TABLE IF NOT EXISTS waitlist (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS waitlist_email_key ON waitlist (email);
+/* Identidade do lead (2026-11-09, decisão do usuário): o PAR (email, phone). */
+CREATE UNIQUE INDEX IF NOT EXISTS waitlist_email_phone_key ON waitlist (email, phone);
 CREATE INDEX IF NOT EXISTS waitlist_status_created_idx ON waitlist (status, created_at DESC);
+
+/* Migração idempotente: derruba o índice único de e-mail puro (até 2026-11-08). */
+DROP INDEX IF EXISTS waitlist_email_key;
 ```
 
 A inicialização é **idempotente** (com retry de 30 tentativas até o Postgres
-subir), para o deploy no Portainer não depender de passo manual.
+subir), para o deploy no Portainer não depender de passo manual. Como o e-mail
+era único antes de 2026-11-09, não existem pares `(email, phone)` duplicados na
+base antiga — a troca de índice não perde nem rejeita dado.
 
-### 2.2 Regra de escrita (upsert por e-mail)
+### 2.2 Regra de escrita (deduplicação por par e-mail + WhatsApp)
 
 ```sql
 INSERT INTO waitlist (name, email, phone, consent_version)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (email) DO UPDATE SET
-  name = EXCLUDED.name,
-  phone = EXCLUDED.phone,
-  consent_version = EXCLUDED.consent_version,
-  updated_at = now()
-RETURNING id, status;
+ON CONFLICT (email, phone) DO NOTHING
+RETURNING id;
 ```
+
+Regras (decididas com o usuário em 2026-11-09):
+
+| Envio | Resultado |
+|---|---|
+| e-mail e WhatsApp inéditos | **novo registro**, `status = 'novo'` → API responde `201 {ok, id}` |
+| e-mail **e** WhatsApp já existem **juntos** | **não grava nada** → API responde `200 {ok, duplicate: true}` e a landing mostra "Você já está na lista" |
+| só o e-mail é igual (WhatsApp diferente) | novo registro com `status = 'novo'` |
+| só o WhatsApp é igual (e-mail diferente) | novo registro com `status = 'novo'` |
+
+A comparação usa os valores **normalizados**: e-mail em minúsculas e telefone
+apenas dígitos (`(11) 98888-7777` = `11988887777`).
 
 Consequências que valem para qualquer integração:
 
-- Reenvio do mesmo e-mail **atualiza a linha existente** e mexe em
-  `updated_at` (não cria duplicata).
-- O `status` **não é sobrescrito** por um reenvio — quem move o lead é o
-  processo de contato (`novo` → `contatado` → …), não a landing.
-- `created_at` nunca muda; é o momento do primeiro cadastro.
+- O mesmo e-mail pode aparecer em **várias linhas** (com WhatsApps diferentes),
+  e o mesmo WhatsApp em várias linhas (com e-mails diferentes) — por isso o
+  espelho do n8n casa por **`id`**, nunca por e-mail.
+- Reenvio do par já cadastrado **não mexe em nada**: nem `updated_at`, nem
+  `status`, nem os dados. O `updated_at` só muda se um dia houver atualização
+  de registro.
+- `created_at` nunca muda; é o momento do primeiro cadastro daquele par.
 
 ### 2.3 Colunas removidas (LGPD, 2026-10-28)
 
@@ -211,38 +227,45 @@ O n8n (mesma VPS, rede `web`) **lê** a `waitlist` e **nunca escreve** no banco.
 | Workflow | `HeroGuard — Waitlist → Google Sheets (polling)` (`bSD6pfqyJgBsZW3q`) |
 | Gatilho | Schedule, a cada 1 minuto |
 | Conexão | host `heroguard-db`, porta `5432`, database `heroguard`, usuário `heroguard` |
-| Consulta | `SELECT id, name, email, phone, status, consent_version, created_at, updated_at FROM waitlist WHERE updated_at > $1::timestamptz ORDER BY updated_at ASC` |
+| Consulta | `SELECT id, name, email, phone, status, updated_at FROM waitlist WHERE updated_at > $1::timestamptz ORDER BY updated_at ASC` |
 | Marcador | *workflow static data* (`since`), começa em `1970-01-01` (primeira execução sincroniza tudo) |
-| Destino | Google Sheets, `appendOrUpdate` com correspondência por `email` |
+| Destino | planilha **`HeroGuard_table`**, aba **`waitlist`**, `appendOrUpdate` com correspondência por **`id`** |
+
+A correspondência é por **`id`** (nunca por e-mail): com a regra do par
+`(email, phone)`, o mesmo e-mail pode existir em várias linhas — casar por
+e-mail mesclaria leads distintos numa linha só.
 
 ### Contrato da planilha
 
-A aba precisa de uma linha de cabeçalho **exatamente** com:
+Cabeçalho da aba `waitlist` (linha 1):
 
 ```
-id | nome | email | telefone | status | versao_consentimento | criado_em | atualizado_em
+id | nome | email | whatsapp | status
 ```
 
 | Coluna da planilha | Origem no banco |
 |---|---|
-| `id` | `id` |
+| `id` | `id` (chave de correspondência) |
 | `nome` | `name` |
-| `email` | `email` (chave de correspondência) |
-| `telefone` | `phone` |
+| `email` | `email` |
+| `whatsapp` | `phone` |
 | `status` | `status` |
-| `versao_consentimento` | `consent_version` |
-| `criado_em` | `created_at` |
-| `atualizado_em` | `updated_at` |
 
 ### Regras
 
-- **Somente leitura.** Se algum dia o n8n precisar escrever `status`, isso deve
-  virar uma rota autenticada na API (`PATCH /api/waitlist/:id`), não SQL direto
-  — assim a validação e a auditoria ficam em um lugar só.
+- **Somente leitura.** Se algum dia o n8n precisar escrever `status` no banco,
+  isso deve virar uma rota autenticada na API (`PATCH /api/waitlist/:id`), não
+  SQL direto — assim a validação e a auditoria ficam em um lugar só.
+- O polling **escreve** o `status` na planilha (decisão do usuário,
+  2026-11-10): leads novos chegam como `novo`. Como um reenvio do mesmo par
+  não mexe em `updated_at`, o polling não reescreve a linha — o valor que o
+  fluxo de prospecção colocar lá **não é sobrescrito**.
+- A planilha é a base de trabalho da **prospecção**; o `status` lá dentro é
+  controlado pelo fluxo de contato (`novo` → `contatado` → …).
 - **Mudou a `waitlist`?** Atualize, na mesma alteração: `api/server.js`, este
   documento, a query do workflow e o cabeçalho da planilha.
 - O marcador só persiste em **execuções de produção**; execução manual repete a
-  última janela, mas o upsert por e-mail não duplica linhas.
+  última janela, mas o upsert por `id` não duplica linhas.
 
 ---
 

@@ -939,6 +939,46 @@ tem `hero-1080p.mp4` (8,2 MB), `hero-720p.mp4` (3,4 MB) e `hero-poster.jpg`
 | HTML da home | 2 × `hero-video` + 2 × `hero-poster.jpg`; o texto “Espaço reservado para o vídeo” não existe mais |
 | `https://app.heroguard.my/api/health` | `200` · `{"service":"heroguard-app"}` (banco e Supabase ok) |
 
+## Deduplicação da waitlist por par (e-mail + WhatsApp) — 2026-11-09
+
+Regras definidas pelo usuário para o cadastro (a identidade do lead passou a
+ser o **par `(email, phone)`**, não mais o e-mail sozinho):
+
+| Envio | Resultado |
+|---|---|
+| e-mail e WhatsApp inéditos | novo registro, `status = 'novo'` |
+| e-mail **e** WhatsApp já existem juntos | **não grava** — `200 {ok, duplicate:true}` |
+| só o e-mail é igual (WhatsApp diferente) | novo registro, `status = 'novo'` |
+| só o WhatsApp é igual (e-mail diferente) | novo registro, `status = 'novo'` |
+
+- `api/server.js`: índice único passa de `(email)` para `(email, phone)`
+  (`waitlist_email_phone_key`), com migração idempotente que derruba o índice
+  antigo; `INSERT … ON CONFLICT (email, phone) DO NOTHING`.
+- `components/Waitlist.tsx`: envio duplicado mostra "Você já está na lista"
+  em vez do "Dados recebidos" genérico.
+- A comparação usa valores normalizados (e-mail minúsculo, telefone só
+  dígitos) — normalização que a API já fazia.
+- Testado contra um Postgres 17 descartável, incluindo a **migração de uma
+  base antiga** (índice de e-mail puro + lead existente): o dado sobrevive e
+  as 4 regras passam. Como o e-mail era único antes, não havia pares
+  duplicados — a migração é sem perdas.
+
+## Espelho da waitlist no Google Sheets (n8n) — 2026-11-10
+
+O workflow `HeroGuard — Waitlist → Google Sheets (polling)`
+(`bSD6pfqyJgBsZW3q`) foi configurado pelo usuário e testado com sucesso:
+
+- Planilha **`HeroGuard_table`**, aba **`waitlist`**, cabeçalho
+  `id | nome | email | whatsapp | status`.
+- Correspondência por **`id`** (obrigatório com a regra do par: o mesmo
+  e-mail pode existir em várias linhas).
+- O polling escreve o `status` (decisão do usuário): leads novos chegam como
+  `novo`; um reenvio do mesmo par não mexe em `updated_at`, então a linha não
+  é reescrita e o status da prospecção não é sobrescrito.
+- A planilha é a base de trabalho da **prospecção** (próximos passos pelo
+  WhatsApp) — o fluxo de contato em si ainda está por construir.
+- Contrato completo e schema atualizados em `docs/database.md` (seção 4).
+
 ## Pendências
 
 - Fluxo n8n de contato: consultar `waitlist` (`status = 'novo'`), enviar
