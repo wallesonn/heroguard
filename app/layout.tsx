@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
-import "./intro.css";
 import "./warm-theme.css";
 import "./mundo-em-movimento.css";
 import "./editorial-motion.css";

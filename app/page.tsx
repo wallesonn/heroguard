@@ -1,4 +1,4 @@
-import OpeningVideo from "@/components/OpeningVideo";
+import HeroVideo from "@/components/HeroVideo";
 import SiteNav from "@/components/SiteNav";
 import MundoEmMovimento from "@/components/MundoEmMovimento";
 import ComoFuncionaMotion from "@/components/ComoFuncionaMotion";
@@ -26,8 +26,6 @@ export default function Home() {
       <main id="main">
         <section className="hero" id="inicio" aria-labelledby="hero-title">
           <div className="hero-backdrop" aria-hidden="true"><div className="hero-glow"></div><div className="hero-grain"></div></div>
-          {/* Espaço reservado do vídeo: primeiro elemento do hero, antes do título. */}
-          <OpeningVideo />
           <div className="hero-copy" data-reveal>
             <p className="eyebrow"><span className="eyebrow-dot"></span> Presença também é proteção</p>
             <h1 id="hero-title">Você sabe com quem seu filho <em>conversa todos os dias?</em></h1>
@@ -35,6 +33,8 @@ export default function Home() {
             <WaitlistButton className="button button-primary" describedBy="waitlist-note-hero">Quero proteger meus filhos</WaitlistButton>
             <p className="button-note" id="waitlist-note-hero">Próximos passos pelo WhatsApp · Leva menos de 30 segundos.</p>
           </div>
+          {/* Vídeo do hero: depois da pergunta e do CTA, sempre em loop. */}
+          <HeroVideo />
           <a className="scroll-cue" href="#vida-digital"><span className="scroll-line" aria-hidden="true"></span><span>Continue a história</span><span aria-hidden="true">↓</span></a>
         </section>
 
