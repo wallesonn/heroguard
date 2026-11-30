@@ -136,13 +136,15 @@ Instruções para agentes que trabalham neste repositório.
   plataforma `linux/amd64`, publica `heroguard-landing`, `heroguard-api` e
   `heroguard-app`; vídeo de `public/videos/` entra na imagem do site).
   O script faz `source` do `.env` da raiz, se existir.
-- Vídeo de abertura: `public/videos/hero-1080p.mp4` (8,7 MB, com áudio) no
+- Vídeo do hero: `public/videos/hero-1080p.mp4` (8,7 MB, com áudio) no
   desktop, `hero-720p.mp4` (3,9 MB) no mobile (≤650px) e `hero-poster.jpg`. A
   pasta é ignorada pelo Git, mas entra na imagem — o build precisa rodar na
   máquina que tem os arquivos, e o **master (45 MB) fica fora do repo**
-  (entraria na imagem). Camada de abertura sem controles: clique no vídeo
-  alterna o som, clique fora (ou Esc) fecha. Componente:
-  `components/OpeningVideo.tsx`; comportamento em `docs/landing-page.md` §8.2.
+  (entraria na imagem). Desde 2026-11-30 o vídeo roda **inline no hero, em
+  loop infinito e mudo** (clique/toque alterna o som) — a antiga camada de
+  abertura em primeiro plano foi removida. Ordem do hero: pergunta → CTA
+  laranja → vídeo. Componente: `components/HeroVideo.tsx`; comportamento em
+  `docs/landing-page.md` §8.2.
 - Prisma (app): `npm run db:generate` · `db:migrate` (dev) ·
   `db:deploy` (produção/CI) · `db:studio`, sempre dentro de `heroguard-app/`.
 - API local: `DATABASE_URL='postgresql://...' node api/server.js` —

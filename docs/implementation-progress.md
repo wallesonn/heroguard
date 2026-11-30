@@ -1090,8 +1090,57 @@ portanto não conferidas via API):
   Google Sheets. Contrato e tabela comparativa em `docs/database.md`, seção 4
   ("Ambiente de teste").
 
+## Rearranjo do hero: fim da camada de abertura, vídeo inline em loop — 2026-11-30
+
+Decisão do usuário com três partes, implementada e verificada no mesmo dia:
+
+1. **Remover o popup de primeiro plano** que tocava o vídeo ao entrar na
+   página. Toda a mecânica da camada de abertura (overlay em tela cheia,
+   página escurecida com blur, bloqueio de rolagem, Esc/clique fora, botão
+   "assistir novamente", foco gerenciado) foi excluída.
+2. **Vídeo sempre em execução, em loop infinito**, inline no hero. Começa
+   mudo (exigência do autoplay); clique/toque no vídeo alterna o som, com o
+   desmute síncrono dentro do gesto (iOS/Safari). Se o autoplay for bloqueado,
+   o poster permanece e o primeiro clique inicia a reprodução.
+3. **Nova ordem do hero**: pergunta inicial → botão de ação → vídeo. O botão
+   ganhou cor de alto destaque (gradiente laranja `#e05e0e` → `#c2410c`), em
+   substituição ao verde/mint suave, considerado apagado demais.
+
+Mudanças de código:
+
+- `components/OpeningVideo.tsx` → **`components/HeroVideo.tsx`**, reescrito
+  como componente enxuto de vídeo inline (`autoPlay loop muted playsInline`,
+  sem estado de abertura).
+- `app/page.tsx`: import atualizado e hero reordenado (copy/CTA antes do
+  vídeo).
+- `app/intro.css` **excluído** (era inteiramente da camada de abertura) e
+  import removido do `app/layout.tsx`.
+- `app/warm-theme.css`: regras do hero-video ajustadas para uso inline;
+  `.button-primary` com o gradiente laranja; limpeza do CSS morto dos
+  controles antigos (contador, progresso, "ir para a pagina").
+
+Verificação local (headless via CDP, desktop 1440px e mobile 390px):
+
+- Nenhum overlay no primeiro carregamento; ordem do DOM: `hero-copy` →
+  `hero-screen` (vídeo).
+- Loop confirmado de fato: `currentTime` avançado para perto do fim reinicia
+  e continua tocando; desktop baixa `hero-1080p.mp4`, mobile `hero-720p.mp4`.
+- Mobile: caixa 4:3, sem overflow horizontal.
+- `tsc --noEmit` e `npm run build` passaram.
+
+**Publicação:** o usuário rodou `./build.sh v1.1.2` — imagens
+`heroguard-landing:v1.1.2`, `heroguard-api:v1.1.2` e `heroguard-app:v1.1.2`
+enviadas ao Docker Hub. (A numeração ficou em v1.1.2 por escolha do usuário,
+não v1.2.0.)
+
 ## Pendências
 
+- **Acessibilidade do vídeo do hero:** não há tratamento de
+  `prefers-reduced-motion` — o loop roda sempre (decisão de 2026-11-30). Avaliar
+  pausar o autoplay nesse modo, mantendo o clique para iniciar.
+- **Next.js 16.4.3 com vulnerabilidade conhecida:** o build emite
+  `SecurityFatalError` recomendando upgrade (`next upgrade --agent=security`).
+  Oferecido ao usuário em 2026-11-30; decisão pendente. Afeta landing e app.
 - Fluxo n8n de **prospecção**: ler a planilha `HeroGuard_table`
   (`status = 'novo'`), enviar os próximos passos pelo WhatsApp e marcar
   `contatado` na própria planilha. Ainda a construir. (No banco, o lead já
