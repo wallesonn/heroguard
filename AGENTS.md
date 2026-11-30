@@ -111,9 +111,15 @@ Instruções para agentes que trabalham neste repositório.
   `traefik.enable=false` (o `db` e a `api` têm) ou geram spam de erros no log.
 - Let's Encrypt: rate limit de 5 validações falhas/hora por domínio —
   garanta o DNS propagado (`dig +short dominio`) antes de subir a stack.
-- Existe uma stack de TESTE (`teste.heroguard.my`, containers
-  `heroguard-teste-*`) com a mesma topologia para validar mudanças antes
-  da produção.
+- Stack de TESTE (`teste.heroguard.my` + `app-teste.heroguard.my`, containers
+  `heroguard-teste-*`), mesma topologia da produção (5 serviços) e bancos
+  próprios (`heroguard_teste` e `heroguard_app_teste`, alias `heroguard-teste-db`
+  para o n8n — que espelha a waitlist de teste para a aba `waitlist_teste` do
+  Sheets, mesma lógica do de produção). **O compose de teste NÃO fica no
+  repositório** — o usuário mantém colado no editor web do Portainer; não
+  criar arquivo para ele sem pedido. Diferença intencional: as imagens são
+  **obrigatórias** nas variáveis (versão travada sob teste), enquanto a
+  produção segue `latest` por padrão.
 
 ## Comandos úteis
 

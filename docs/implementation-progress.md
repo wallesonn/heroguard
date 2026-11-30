@@ -988,7 +988,7 @@ foram removidos). O **estado da sincronização passou a viver no próprio
 `status` da tabela**:
 
 ```
-A Cada 1 Minuto
+A Cada 1 Minuto (nome do node; intervalo real: 5 min desde 2026-11-29)
   → Buscar Leads Novos   SELECT … WHERE status = 'novo'
   → Gravar na Planilha   upsert por id (HeroGuard_table, aba waitlist)
   → Marcar como Waitlist UPDATE waitlist SET status = 'waitlist',
@@ -1041,6 +1041,54 @@ controle de som depois, esqueci disso. Correção:
   sentidos.
 - O master (45 MB) foi movido para **fora do repositório**
   (`~/Movies/HeroGuard/`) — em `public/videos/` ele entraria na imagem Docker.
+
+## Stack de teste na topologia atual — 2026-11-15
+
+A stack de teste estava parada na topologia da era v0.1.6/0.1.7 (3 serviços,
+`app` = site, variável `DOCKER_IMAGE`, sem o app de produto nem `db-init`) e
+deixou de ser prévia fiel da produção. Reescrita espelhando a produção atual:
+
+| Item | Valor |
+|---|---|
+| Serviços | 5 — `landing`, `api`, `app`, `db-init`, `db` (containers `heroguard-teste-*`) |
+| Landing | `teste.heroguard.my` (router `heroguard-teste`) |
+| App | `app-teste.heroguard.my` (router `heroguard-teste-app`) — DNS criado no deploy |
+| Bancos | `heroguard_teste` (waitlist) e `heroguard_app_teste` (app/Prisma, criado pelo `db-init`) |
+| Usuário do banco | `heroguard_teste` |
+| n8n | alcança o banco de teste pelo alias `heroguard-teste-db` (rede `web`) |
+| Imagens | **obrigatórias** nas variáveis (`LANDING_IMAGE`, `API_IMAGE`, `APP_IMAGE`) — versão travada sob validação; a produção segue `latest` por padrão |
+
+Decisões do usuário:
+
+- O compose **não** entra no repositório: ele mantém colado no editor web do
+  Portainer (o código foi entregue no chat para colar manualmente).
+- Supabase da stack de teste: chaves em runtime, apontando para projeto de
+  teste (ou vazio — nesse caso o healthcheck do app fica `unhealthy`, o que é
+  esperado sem Supabase).
+
+**Incidente do deploy (db-init exit 2):** o primeiro *Update the stack* falhou
+com `service "db-init" didn't complete successfully: exit 2` — o `psql` de
+criação do banco não autenticava. Causa: o volume `pgdata` de teste já existia
+com a senha original, diferente da `POSTGRES_PASSWORD` das variáveis (o
+healthcheck do `db` não denuncia, pois `pg_isready` não valida senha).
+Correções possíveis documentadas: `ALTER USER` pelo socket `trust` dentro do
+container, ou recriar o volume (dados de teste descartáveis). Resolvido pelo
+usuário em 15/11; o `db-init` é idempotente e reexecutar é seguro.
+
+## Ajustes manuais no n8n — 2026-11-29/30
+
+Alterações feitas diretamente pelo usuário no n8n (MCP fora do ar na data,
+portanto não conferidas via API):
+
+- **Intervalo do polling** de produção: de 1 para **5 minutos**. Um lead novo
+  agora leva até ~5 min para aparecer na planilha. O nome do node do workflow
+  ("A Cada 1 Minuto") ficou desatualizado em relação ao intervalo.
+- **Ramo de teste do espelho**: workflow paralelo criado manualmente, mesma
+  lógica do de produção (`status = 'novo'` → upsert por `id` → marca
+  `waitlist`), apontando para o banco de teste (host `heroguard-teste-db`,
+  database `heroguard_teste`) e gravando na aba **`waitlist_teste`** do
+  Google Sheets. Contrato e tabela comparativa em `docs/database.md`, seção 4
+  ("Ambiente de teste").
 
 ## Pendências
 

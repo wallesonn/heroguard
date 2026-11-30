@@ -227,7 +227,7 @@ alterado pelo n8n.
 | Item | Valor |
 |---|---|
 | Workflow | `HeroGuard — Waitlist → Google Sheets (polling)` (`bSD6pfqyJgBsZW3q`) |
-| Gatilho | Schedule, a cada 1 minuto |
+| Gatilho | Schedule, a cada 5 minutos (alterado de 1 min em 2026-11-29) |
 | Conexão | host `heroguard-db`, porta `5432`, database `heroguard`, usuário `heroguard` (credencial `Postgres FestaComIA`) |
 | Consulta | `SELECT id, name, email, phone, status FROM waitlist WHERE status = 'novo' ORDER BY created_at ASC` |
 | Atualização | `UPDATE waitlist SET status = 'waitlist', updated_at = now() WHERE id IN (…)` (após gravar na planilha) |
@@ -275,6 +275,24 @@ linha da planilha pertence à prospecção — nada do n8n sobrescreve.
   documento, as queries do workflow e o cabeçalho da planilha.
 - Sem leads com `status = 'novo'`, a query retorna 0 itens e o resto do fluxo
   é pulado — nada acontece.
+
+### Ambiente de teste (2026-11-30)
+
+Existe um **ramo de teste** do espelho, criado manualmente pelo usuário, com a
+mesma lógica apontando para o banco e a aba de teste:
+
+| Item | Produção | Teste |
+|---|---|---|
+| Conexão | host `heroguard-db`, database `heroguard` | host `heroguard-teste-db`, database `heroguard_teste` |
+| Planilha / aba | `HeroGuard_table`, aba `waitlist` | aba `waitlist_teste` |
+| Lógica | `status = 'novo'` → upsert por `id` → marca `waitlist` | idêntica |
+
+- A aba `waitlist_teste` usa o mesmo cabeçalho (`id | nome | email | whatsapp | status`).
+- O cadastro em teste nasce em `https://teste.heroguard.my` e segue o mesmo
+  caminho: API (stack de teste) → `heroguard_teste.waitlist` → aba
+  `waitlist_teste`, com o `status` virando `waitlist` no banco de teste.
+- Detalhes do workflow de teste (nome, id, intervalo) não conferidos via API —
+  o MCP do n8n estava fora do ar em 2026-11-30; atualizar aqui quando voltar.
 
 ---
 
